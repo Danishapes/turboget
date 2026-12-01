@@ -1,0 +1,71 @@
+{
+  "name": "@turboget/desktop",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "TurboGet Desktop Application (Electron + React 18 + TypeScript)",
+  "author": "Danishapes",
+  "main": "./dist/main/index.mjs",
+  "scripts": {
+    "dev": "vite",
+    "build:renderer": "vite build",
+    "build:main": "esbuild src/main/index.ts --bundle --platform=node --format=esm --external:electron --outfile=dist/main/index.mjs",
+    "build:preload": "esbuild src/preload/index.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload/index.cjs",
+    "build": "npm run build:renderer && npm run build:main && npm run build:preload",
+    "package:dir": "npm run build && electron-builder --dir",
+    "package:exe": "npm run build && electron-builder",
+    "start": "electron ."
+  },
+  "build": {
+    "appId": "com.turboget.downloader",
+    "productName": "TurboGet",
+    "electronVersion": "42.11.18",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TurboGet"
+    }
+  },
+  "dependencies": {
+    "@turboget/engine": "^1.0.0",
+    "@turboget/native-host": "^1.0.0",
+    "@turboget/shared": "^1.0.0",
+    "lucide-react": "^0.378.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "electron": "^42.11.18",
+    "electron-builder": "^24.13.0",
+    "esbuild": "^0.21.5",
+    "typescript": "^5.4.0",
+    "vite": "^5.4.21"
+  }
+}

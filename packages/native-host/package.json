@@ -1,0 +1,29 @@
+{
+  "name": "@turboget/native-host",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Chrome Native Messaging Host for TurboGet",
+  "main": "./dist/index.mjs",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./register": "./dist/register.mjs"
+  },
+  "bin": {
+    "turboget-native-host": "./dist/host.mjs"
+  },
+  "scripts": {
+    "build:host": "esbuild src/host.ts --bundle --platform=node --format=esm --outfile=dist/host.mjs",
+    "build:register": "esbuild src/register.ts --bundle --platform=node --format=esm --outfile=dist/register.mjs",
+    "build:index": "esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.mjs",
+    "build": "npm run build:host && npm run build:register && npm run build:index",
+    "register": "node dist/register.mjs",
+    "test": "node --experimental-strip-types --test test/native-host.test.ts test/e2e-pipe.test.ts"
+  },
+  "dependencies": {
+    "@turboget/shared": "^1.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.5",
+    "typescript": "^5.4.0"
+  }
+}

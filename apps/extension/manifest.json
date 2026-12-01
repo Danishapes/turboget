@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "TurboGet",
+  "short_name": "TurboGet",
+  "version": "1.0.0",
+  "description": "Acelera tus descargas con TurboGet: captura archivos y vídeos del navegador y los descarga con varias conexiones.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkgXCelwd0ySDfA5HeiwCORvJx/2rfpzqbSvzC9NvbDgRq0PUZQ17RMFJ6kLM2cmvGUrJABTOvR6z30AztiPnE2rDkTGwNF+z3AFKYGKZF7XotNHpYUSUUQTMYX20lty0YcaNaHR2jFbCM71UmXEZLZkljyO9yXjf4bVKLnq5p+K4BuxE4soarEljZoWxCEJ/o7xVmfBJ6rXAIxTZ/osx/KUspOwP2/GLsHbL4Jkp0J8n2nfTijH40qnihRXnz2TXVyYQ3hFYox3vHCBSAkxIs3FKNW7+wGCe2yYCQr5YFZYC8vN9CTCITXlbeZS66DX3RDOhwmE9ev0jjQRoFIsgtwIDAQAB",
+  "permissions": [
+    "downloads",
+    "webRequest",
+    "contextMenus",
+    "storage",
+    "cookies",
+    "nativeMessaging",
+    "alarms",
+    "tabs",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "dist/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "TurboGet",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "dist/content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}

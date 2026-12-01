@@ -1,0 +1,272 @@
+<!doctype html>
+<!--
+  Installation guide shipped next to the Linux installer. scripts/package-linux.mjs fills in
+  @VERSION@ and @ICON@ and prints it to PDF with Electron (scripts/linux/guide-to-pdf.cjs).
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cómo instalar TurboGet en Linux</title>
+<style>
+  :root {
+    --ink: #1c2430;
+    --muted: #5a6575;
+    --line: #dde3ec;
+    --blue: #1f6fe0;
+    --blue-dark: #174fa8;
+    --blue-soft: #eaf2fe;
+    --amber-soft: #fff6e0;
+    --amber: #b7791f;
+    --code-bg: #f3f5f8;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0;
+    background: #fff;
+    color: var(--ink);
+    font: 10.5pt/1.5 "Ubuntu", "Cantarell", "Noto Sans", "DejaVu Sans", system-ui, sans-serif;
+  }
+  .page { max-width: 760px; margin: 0 auto; }
+  header { display: flex; gap: 16px; align-items: center; padding-bottom: 14px; border-bottom: 3px solid var(--blue); }
+  header img { width: 64px; height: 64px; }
+  h1 { margin: 0; font-size: 22pt; line-height: 1.15; letter-spacing: -0.01em; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  h2 { font-size: 13.5pt; margin: 22px 0 8px; display: flex; align-items: center; gap: 10px; }
+  h2 .n {
+    flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff;
+    font-size: 11pt; display: inline-flex; align-items: center; justify-content: center;
+  }
+  h3 { font-size: 11pt; margin: 14px 0 4px; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0; padding-left: 22px; }
+  li { margin: 3px 0; }
+  section, .box, table, .mock { break-inside: avoid; }
+  code, pre, kbd { font-family: "Ubuntu Mono", "DejaVu Sans Mono", "Noto Sans Mono", monospace; }
+  code { background: var(--code-bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 0.95em; }
+  pre {
+    background: #17202c; color: #e8eef7; border-radius: 6px; padding: 10px 14px; margin: 8px 0;
+    font-size: 10.5pt; line-height: 1.55; white-space: pre-wrap; word-break: break-all;
+  }
+  pre .c { color: #8ea3bd; }
+  kbd {
+    display: inline-block; border: 1px solid #b9c2cf; border-bottom-width: 2px; border-radius: 4px;
+    background: #fff; padding: 0 5px; font-size: 0.9em; line-height: 1.4;
+  }
+  .lead { font-size: 11pt; }
+  .box { border-radius: 8px; padding: 10px 14px; margin: 10px 0; border: 1px solid var(--line); }
+  .box.info { background: var(--blue-soft); border-color: #c4d9fb; }
+  .box.warn { background: var(--amber-soft); border-color: #f1d9a4; }
+  .box strong.t { display: block; margin-bottom: 2px; }
+  .box.warn strong.t { color: var(--amber); }
+  .box.info strong.t { color: var(--blue-dark); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .grid .box { margin: 0; }
+  .grid .box strong { display: block; margin-bottom: 2px; }
+  code { white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 10pt; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { background: var(--code-bg); font-weight: 600; }
+  td:first-child { width: 38%; }
+  .muted { color: var(--muted); }
+
+  /* Simplified drawing of the browser's extensions page */
+  .mock { border: 1px solid #c9d1dc; border-radius: 8px; overflow: hidden; margin: 10px 0; font-size: 9.5pt; }
+  .mock .bar { background: #eef1f5; padding: 6px 10px; border-bottom: 1px solid #d5dbe3; display: flex; gap: 8px; align-items: center; }
+  .mock .url { flex: 1; background: #fff; border: 1px solid #d5dbe3; border-radius: 12px; padding: 2px 10px; font-family: "Ubuntu Mono", "DejaVu Sans Mono", monospace; }
+  .mock .head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; }
+  .mock .title { font-size: 12pt; font-weight: 600; }
+  .mock .toggle { display: flex; align-items: center; gap: 8px; }
+  .mock .sw { width: 30px; height: 16px; border-radius: 8px; background: var(--blue); position: relative; }
+  .mock .sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+  .mock .btns { display: flex; gap: 8px; padding: 0 14px 12px; }
+  .mock .btn { border: 1px solid #c9d1dc; border-radius: 4px; padding: 3px 10px; color: var(--blue-dark); background: #fff; }
+  .mock .hl { outline: 2px solid #e8590c; outline-offset: 3px; border-radius: 6px; }
+  .mock .tag {
+    display: inline-flex; width: 18px; height: 18px; border-radius: 50%; background: #e8590c; color: #fff;
+    font-size: 9pt; font-weight: 700; align-items: center; justify-content: center;
+  }
+  footer { margin-top: 22px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9pt; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <img src="@ICON@" alt="">
+  <div>
+    <h1>Cómo instalar TurboGet en Linux</h1>
+    <p>Guía rápida · versión @VERSION@ · se tarda unos 3 minutos</p>
+  </div>
+</header>
+
+<p class="lead">TurboGet es un gestor de descargas: acelera las descargas usando varias conexiones a la vez y
+permite bajar vídeos desde el navegador. Esta guía te lleva desde el archivo que recibiste hasta tenerlo
+funcionando junto con la extensión del navegador.</p>
+
+<div class="grid">
+  <div class="box"><strong>Tu equipo</strong>Linux de 64 bits: Ubuntu, Linux Mint, Debian, Fedora, Pop!_OS, Zorin, Arch…
+    <span class="muted">No sirve para Raspberry Pi ni equipos de 32 bits.</span></div>
+  <div class="box"><strong>Tu navegador</strong>Google Chrome, Brave, Microsoft Edge, Vivaldi, Opera o Chromium.
+    <span class="muted">Firefox no es compatible.</span></div>
+  <div class="box"><strong>Nada más</strong>No hace falta contraseña de administrador ni conexión a internet: todo
+    va incluido en el instalador.</div>
+</div>
+
+<section>
+  <h2><span class="n">1</span>Prepara los archivos</h2>
+  <p>Si recibiste el archivo <code>TurboGet_v@VERSION@_Linux.zip</code>, haz clic derecho sobre él y elige
+    <b>Extraer aquí</b>. Obtendrás dos archivos: el instalador
+    <code>TurboGet_Installer_v@VERSION@_linux_x64.run</code> y esta guía.</p>
+  <p>Déjalos en una carpeta fácil de encontrar, por ejemplo <b>Descargas</b>.</p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Ejecuta el instalador</h2>
+  <p>Abre la carpeta donde está el instalador, haz clic derecho en un hueco vacío y elige
+    <b>Abrir en una terminal</b>. (Si no aparece esa opción, abre la Terminal con
+    <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> y escribe <code>cd ~/Descargas</code>.)</p>
+  <p>Escribe estas dos líneas, pulsando <kbd>Intro</kbd> después de cada una:</p>
+<pre>chmod +x TurboGet_Installer_v@VERSION@_linux_x64.run
+./TurboGet_Installer_v@VERSION@_linux_x64.run</pre>
+  <p>El instalador te hará dos preguntas: si quieres un acceso directo en el escritorio y si quieres abrir
+    TurboGet al terminar. Pulsa <kbd>Intro</kbd> para decir que sí. En menos de un minuto verás
+    <b>✔ TurboGet @VERSION@ instalado</b>.</p>
+  <div class="box warn">
+    <strong class="t">No uses sudo</strong>
+    TurboGet se instala solo para tu usuario, así que no necesita permisos de administrador. Si escribes
+    <code>sudo</code> delante, el instalador se negará a continuar.
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>Abre TurboGet</h2>
+  <ul>
+    <li>Búscalo en el <b>menú de aplicaciones</b> como <b>TurboGet</b>, o usa el icono del escritorio.</li>
+    <li>Al cerrar la ventana, TurboGet sigue funcionando en la <b>bandeja del sistema</b> (los iconos junto al
+      reloj). Para cerrarlo del todo: clic derecho en ese icono → <b>Salir</b>.</li>
+    <li>Las descargas se guardan en tu carpeta <b>Descargas</b>, ordenadas en subcarpetas por tipo
+      (Video, Music, Documents, Compressed, Programs).</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">4</span>Carga la extensión en tu navegador</h2>
+  <p>La extensión es la que manda a TurboGet las descargas y los vídeos del navegador. Viene incluida, pero
+    los navegadores no permiten que un programa la instale solo, así que hay que cargarla a mano
+    <b>una única vez</b>:</p>
+  <ol>
+    <li>Escribe en la barra de direcciones <code>chrome://extensions</code> y pulsa <kbd>Intro</kbd>.
+      <span class="muted">(En Brave: <code>brave://extensions</code> · Edge: <code>edge://extensions</code> ·
+      Vivaldi: <code>vivaldi://extensions</code> · Opera: <code>opera://extensions</code>.)</span></li>
+    <li>Activa el interruptor <b>Modo de desarrollador</b>, arriba a la derecha
+      <span class="muted">(en Edge está en el menú de la izquierda)</span>.</li>
+    <li>Pulsa el botón <b>Cargar descomprimida</b> <span class="muted">(en inglés, «Load unpacked»)</span>.</li>
+    <li>Se abre una ventana para elegir carpeta. Pulsa <kbd>Ctrl</kbd>+<kbd>L</kbd>, pega esta ruta, pulsa
+      <kbd>Intro</kbd> y después <b>Seleccionar</b>:
+<pre>~/.local/share/turboget/extension</pre>
+      <span class="muted">Es una carpeta oculta, por eso es más fácil escribir la ruta que buscarla.
+      Si tu ventana no acepta el símbolo <code>~</code>, usa <code>/home/TU_USUARIO/.local/share/turboget/extension</code>.</span></li>
+    <li>Pulsa el icono de la <b>pieza de puzle</b> de la barra del navegador y fija TurboGet con la
+      <b>chincheta</b> para tenerlo siempre a la vista.</li>
+  </ol>
+
+  <div class="mock" aria-hidden="true">
+    <div class="bar"><span class="url">chrome://extensions</span></div>
+    <div class="head">
+      <span class="title">Extensiones</span>
+      <span class="toggle"><span class="tag">2</span><span class="hl" style="display:flex;gap:8px;align-items:center;padding:2px 6px">Modo de desarrollador <span class="sw"></span></span></span>
+    </div>
+    <div class="btns">
+      <span class="tag">3</span>
+      <span class="btn hl">Cargar descomprimida</span>
+      <span class="btn">Empaquetar extensión</span>
+      <span class="btn">Actualizar</span>
+    </div>
+  </div>
+
+  <p><b>Comprueba que funciona:</b> con TurboGet abierto, pulsa el icono de TurboGet en el navegador. Debe
+    poner <b>Conectado</b>. Si pone «App Desconectada», abre TurboGet y pulsa <b>Reintentar</b>.</p>
+
+  <div class="box info">
+    <strong class="t">¿Instalaste el navegador desde la tienda de aplicaciones (Flatpak / Flathub)?</strong>
+    El instalador ya le dio permiso para leer la carpeta de la extensión, pero el navegador solo lo nota al
+    reiniciarse: <b>ciérralo del todo y vuelve a abrirlo antes del paso 1</b>. En estos navegadores la extensión
+    solo funciona mientras TurboGet está abierto, así que te conviene activar en TurboGet el botón
+    <b>Opciones</b> → pestaña <b>General</b> → <b>Iniciar TurboGet al iniciar sesión</b>.
+    <br><span class="muted">Si instalas el navegador después de TurboGet, vuelve a ejecutar el instalador para que le dé el permiso.</span>
+  </div>
+  <div class="box info">
+    <strong class="t">¿Usas Chromium de Snap (el que trae Ubuntu)?</strong>
+    Si en el paso 4 no te deja elegir la carpeta, reinstala TurboGet en una carpeta visible con
+    <code>./TurboGet_Installer_v@VERSION@_linux_x64.run --dir ~/TurboGet</code> y elige
+    <code>~/TurboGet/extension</code>. También funciona solo mientras TurboGet está abierto.
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>Pruébalo</h2>
+  <ul>
+    <li>Haz clic en cualquier enlace de descarga: TurboGet lo captura y te pregunta dónde guardarlo.</li>
+    <li>En una página con vídeo aparece el botón <b>Descargar este video</b> sobre el reproductor: púlsalo y
+      elige la calidad que quieras.</li>
+    <li>También puedes copiar un enlace: TurboGet detecta los enlaces de descarga que copias.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Actualizar o desinstalar</h2>
+  <p><b>Para actualizar</b>, ejecuta el instalador de la versión nueva igual que en el paso 2. Se conservan tus
+    ajustes y tu lista de descargas, y la extensión se actualiza sola al reiniciar el navegador.</p>
+  <p><b>Para desinstalar</b>, escribe en la Terminal:</p>
+<pre><span class="c"># quita TurboGet (conserva tus ajustes y tu historial)</span>
+~/.local/share/turboget/uninstall.sh
+
+<span class="c"># o bien: quita también los ajustes y el historial</span>
+~/.local/share/turboget/uninstall.sh --purge</pre>
+  <p>Tus archivos descargados nunca se borran. Quita también la extensión desde <code>chrome://extensions</code>
+    → TurboGet → <b>Quitar</b>.</p>
+</section>
+
+<section>
+  <h2>Problemas frecuentes</h2>
+  <table>
+    <tr><th>Lo que ves</th><th>Qué hacer</th></tr>
+    <tr><td>«Permiso denegado» al ejecutar el instalador</td>
+        <td>Falta la primera línea del paso 2: <code>chmod +x TurboGet_Installer_v@VERSION@_linux_x64.run</code></td></tr>
+    <tr><td>«No uses sudo»</td><td>Ejecuta el instalador sin <code>sudo</code> delante.</td></tr>
+    <tr><td>«Este instalador es para PCs de 64 bits»</td>
+        <td>Tu equipo no es compatible (por ejemplo, una Raspberry Pi).</td></tr>
+    <tr><td>«El archivo puede estar incompleto»</td><td>La descarga se cortó: pide el archivo otra vez.</td></tr>
+    <tr><td>«turboget: orden no encontrada» en la Terminal</td>
+        <td>Cierra sesión y vuelve a entrar, o ábrelo desde el menú de aplicaciones.</td></tr>
+    <tr><td>La extensión dice «App Desconectada»</td>
+        <td>Abre TurboGet (puede quedarse minimizado en la bandeja) y pulsa <b>Reintentar</b>.</td></tr>
+    <tr><td>En «Cargar descomprimida» no aparece la carpeta</td>
+        <td>Pulsa <kbd>Ctrl</kbd>+<kbd>L</kbd> y escribe la ruta, o <kbd>Ctrl</kbd>+<kbd>H</kbd> para ver las
+          carpetas ocultas. Si el navegador es Flatpak, reinícialo; si es Snap, mira el recuadro del paso 4.</td></tr>
+    <tr><td>No veo el icono de TurboGet junto al reloj</td>
+        <td>Algunos escritorios GNOME necesitan la extensión «AppIndicator». Mientras tanto, ábrelo desde el
+          menú de aplicaciones.</td></tr>
+    <tr><td>El icono del escritorio no se abre</td>
+        <td>Clic derecho sobre él → <b>Permitir lanzar</b>.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Dónde queda cada cosa</h2>
+  <table>
+    <tr><td>Programa</td><td><code>~/.local/share/turboget</code></td></tr>
+    <tr><td>Extensión del navegador</td><td><code>~/.local/share/turboget/extension</code></td></tr>
+    <tr><td>Ajustes e historial de descargas</td><td><code>~/.config/turboget</code></td></tr>
+    <tr><td>Opciones del instalador</td>
+        <td><code>--help</code> las muestra todas: <code>--dir RUTA</code> (otra carpeta),
+          <code>--no-desktop</code>, <code>--no-launch</code>, <code>-y</code> (sin preguntas),
+          <code>--uninstall</code>.</td></tr>
+  </table>
+</section>
+
+<footer>TurboGet @VERSION@ para Linux · El símbolo <code>~</code> significa tu carpeta personal (/home/tu_usuario).</footer>
+</div>
+</body>
+</html>

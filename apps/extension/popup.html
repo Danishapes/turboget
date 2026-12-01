@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TurboGet</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #151d30;
+      --card-hover: #1c263f;
+      --border: #23324d;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --success: #10b981;
+      --danger: #ef4444;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      width: 360px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      user-select: none;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 16px;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: default;
+    }
+    .badge.connected { background: rgba(16, 185, 129, 0.18); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .badge.disconnected { background: rgba(239, 68, 68, 0.18); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
+    .dot { width: 6px; height: 6px; border-radius: 50%; }
+    .dot.connected { background: var(--success); box-shadow: 0 0 6px var(--success); }
+    .dot.disconnected { background: var(--danger); }
+    .retry-link {
+      font-size: 10px;
+      color: var(--accent);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 20px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--border);
+      transition: .2s;
+      border-radius: 20px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .2s;
+      border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--accent); }
+    input:checked + .slider:before { transform: translateX(18px); }
+
+    .media-card {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.7) 0%, rgba(21, 29, 48, 0.95) 100%);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .media-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .media-title-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .video-info-box {
+      background: rgba(11, 15, 25, 0.7);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+    .video-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f1f5f9;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .video-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .badge-pill {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--accent);
+    }
+    .qualities-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .quality-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      border-radius: 6px;
+      transition: all 0.15s ease;
+    }
+    .quality-row:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+    .quality-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .q-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.3px;
+    }
+    .q-fhd { background: rgba(59, 130, 246, 0.25); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.3); }
+    .q-hd { background: rgba(14, 165, 233, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .q-sd { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.2); }
+    .q-audio { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.3); }
+    .q-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .btn-dl-quality {
+      padding: 4px 10px;
+      background: var(--accent);
+      color: #0b0f19;
+      border: none;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .btn-dl-quality:hover {
+      background: #7dd3fc;
+      transform: translateY(-1px);
+    }
+    .btn-dl-quality.sent {
+      background: #10b981;
+      color: white;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 8px 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+    .btn:hover {
+      background: var(--card-hover);
+      border-color: var(--accent);
+    }
+    .links-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+    .links-row a { color: var(--accent); text-decoration: none; cursor: pointer; }
+    .links-row a:hover { text-decoration: underline; }
+    .empty-state {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 10px 4px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="icons/icon-32.png" width="22" height="22" alt="" style="border-radius:5px"><span>TurboGet</span>
+    </div>
+    <div class="status-group">
+      <div id="statusBadge" class="badge disconnected">
+        <span id="statusDot" class="dot disconnected"></span>
+        <span id="statusText">Comprobando...</span>
+      </div>
+      <a id="retryBtn" class="retry-link" style="display: none;">Reintentar</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="toggle-row">
+      <span>Captura Automática</span>
+      <label class="switch">
+        <input type="checkbox" id="interceptToggle" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="media-card" id="mediaContainer">
+    <div class="media-header">
+      <div class="media-title-label">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+        <span>Descargar Video / Streaming</span>
+      </div>
+      <span class="badge-pill">Turbo Engine</span>
+    </div>
+
+    <!-- Active Video Card (Dynamically filled) -->
+    <div id="videoDetectBox" style="display: none;">
+      <div class="video-info-box">
+        <div id="videoTitle" class="video-name">Título del Video</div>
+        <div class="video-meta">
+          <span class="badge-pill" id="videoSourceTag">YouTube</span>
+          <span>Selecciona resolución para descargar:</span>
+        </div>
+      </div>
+
+      <!-- Resolutions List -->
+      <div class="qualities-list" id="qualitiesList">
+        <!-- Rendered by popup.ts -->
+      </div>
+    </div>
+
+    <div id="emptyMediaState" class="empty-state">
+      Buscando videos activos en esta pestaña...
+    </div>
+  </div>
+
+  <button id="openAppBtn" class="btn">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+      <line x1="8" y1="21" x2="16" y2="21"></line>
+      <line x1="12" y1="17" x2="12" y2="21"></line>
+    </svg>
+    <span>Abrir TurboGet Desktop</span>
+  </button>
+
+  <div class="links-row">
+    <span id="versionText">TurboGet v1.0.0</span>
+    <a id="optionsLink">Opciones</a>
+  </div>
+
+  <script type="module" src="dist/popup.js"></script>
+</body>
+</html>

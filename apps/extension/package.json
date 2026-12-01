@@ -1,0 +1,21 @@
+{
+  "name": "@turboget/extension",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "TurboGet Chrome Extension (Manifest V3) for Chrome, Edge, Brave, and Opera",
+  "scripts": {
+    "build:background": "esbuild src/background/index.ts --bundle --format=esm --outfile=dist/background.js",
+    "build:content": "esbuild src/content/index.ts --bundle --format=iife --outfile=dist/content.js",
+    "build:popup": "esbuild src/popup/popup.ts --bundle --format=esm --outfile=dist/popup.js",
+    "build:options": "esbuild src/options/options.ts --bundle --format=esm --outfile=dist/options.js",
+    "build": "npm run build:background && npm run build:content && npm run build:popup && npm run build:options"
+  },
+  "dependencies": {
+    "@turboget/shared": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.268",
+    "esbuild": "^0.21.5",
+    "typescript": "^5.4.0"
+  }
+}

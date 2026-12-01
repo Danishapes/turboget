@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# TurboGet launcher for Linux.
+# Starts the Electron binary and adds --no-sandbox only when Chromium's sandbox cannot work:
+# no root-owned setuid chrome-sandbox helper AND unprivileged user namespaces blocked
+# (Ubuntu 23.10+ AppArmor, hardened kernels) or running as root. Without this the app
+# aborts at startup with "The SUID sandbox helper binary was found, but is not configured correctly".
+
+HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+BIN="$HERE/turboget-bin"
+
+sandbox_available() {
+  [ "$(id -u)" = 0 ] && return 1 # Chromium never sandboxes as root
+  local helper="$HERE/chrome-sandbox"
+  if [ -u "$helper" ] && [ "$(stat -c %u "$helper" 2>/dev/null)" = 0 ]; then
+    return 0
+  fi
+  [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] && return 1
+  [ "$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null)" = 0 ] && return 1
+  [ "$(cat /proc/sys/user/max_user_namespaces 2>/dev/null)" = 0 ] && return 1
+  if command -v unshare >/dev/null 2>&1; then
+    unshare -Ur true >/dev/null 2>&1 || return 1
+  fi
+  return 0
+}
+
+if sandbox_available; then
+  exec "$BIN" "$@"
+else
+  exec "$BIN" --no-sandbox "$@"
+fi

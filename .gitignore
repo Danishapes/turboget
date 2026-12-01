@@ -1,0 +1,17 @@
+# Dependencias y compilados (se regeneran con npm ci / npm run build)
+node_modules/
+dist/
+*.tsbuildinfo
+release/
+.cache/
+# yt-dlp.exe y ffmpeg.exe (ffmpeg pasa del límite de 100 MB de GitHub): cópialos a tools/ para
+# compilar en Windows; en Linux, npm run build:installer:linux los descarga en tools/linux/.
+tools/
+# Descargas de prueba sueltas
+*.part
+*.ytdl
+*.mp4
+# Secretos y registros
+.env
+.env.*
+*.log

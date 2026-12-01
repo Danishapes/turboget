@@ -1,0 +1,24 @@
+{
+  "name": "@turboget/engine",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "High-performance segmented multi-threaded download engine for TurboGet",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/engine.test.ts test/queue-scheduler.test.ts test/streaming.test.ts test/grabber-batch.test.ts test/robustness.test.ts test/network.test.ts test/media-compat.test.ts"
+  },
+  "dependencies": {
+    "@turboget/shared": "^1.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}

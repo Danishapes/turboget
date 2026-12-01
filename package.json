@@ -1,0 +1,50 @@
+{
+  "name": "turboget-monorepo",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "TurboGet — multi-connection download manager for Windows and Linux: Electron desktop app, segmented download engine and Chrome/Edge/Brave extension",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "npm run test:engine && npm run test:host",
+    "test:engine": "npm run --workspace=packages/engine test",
+    "test:host": "npm run --workspace=packages/native-host test",
+    "dev:desktop": "npm run --workspace=apps/desktop dev",
+    "dev:extension": "npm run --workspace=apps/extension dev",
+    "build": "npm run --workspace=packages/native-host build && npm run --workspaces --if-present build",
+    "build:desktop": "npm run --workspace=apps/desktop build",
+    "build:extension": "npm run --workspace=apps/extension build",
+    "build:host": "npm run --workspace=packages/native-host build",
+    "package:desktop": "npm run --workspace=apps/desktop package:exe",
+    "package:portable": "npm run build && node scripts/package-portable.js",
+    "build:installer": "npm run package:portable && node_modules\\innosetup-compiler\\bin\\ISCC.exe scripts/installer.iss",
+    "package:linux": "node scripts/package-linux.mjs",
+    "build:installer:linux": "npm run build && node scripts/package-linux.mjs",
+    "register:native-host": "node --experimental-strip-types packages/native-host/src/register.ts"
+  },
+  "keywords": [
+    "download-manager",
+    "segmented-download",
+    "multithreaded-download",
+    "yt-dlp",
+    "electron",
+    "react",
+    "typescript",
+    "chrome-extension",
+    "native-messaging"
+  ],
+  "author": "Danishapes (https://github.com/Danishapes)",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "innosetup-compiler": "^6.3.1",
+    "typescript": "^7.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Danishapes/turboget.git"
+  }
+}
