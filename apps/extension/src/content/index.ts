@@ -25,9 +25,65 @@ function safeFileTitle(title: string): string {
   return title.replace(/[<>:"/\\|?*\x00-\x1F]/g, '').replace(/\s+/g, ' ').trim() || 'video';
 }
 
-function getBestVideoTitle(): string {
+/**
+ * Social / streaming sites that play video in pieces (MSE): the sniffed URLs are useless fragments,
+ * yt-dlp needs the post's own link. Feeds and reel viewers also keep several <video> loaded at once.
+ */
+const PLATFORM_HOSTS = /(^|\.)(instagram\.com|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|vimeo\.com|dailymotion\.com|twitch\.tv|bilibili\.com)$/i;
+
+function isPlatformSite(): boolean {
+  return PLATFORM_HOSTS.test(window.location.hostname);
+}
+
+/** Link to the post that owns this video, for yt-dlp. Null when the site is not a known platform. */
+function platformPermalink(videoEl?: HTMLVideoElement | null): string | null {
+  if (!isPlatformSite()) return null;
+  if (/\/(p|reels?|tv|videos?)\/[\w-]+|\/status\/\d+/.test(window.location.pathname)) {
+    return window.location.href;
+  }
+  // In a feed the page URL is the feed itself: take the nearest post link around the video.
+  let node: Element | null = videoEl ?? null;
+  for (let i = 0; node && i < 15; i++, node = node.parentElement) {
+    const link = node.querySelector(
+      'a[href*="/reel/"], a[href*="/p/"], a[href*="/status/"], a[href*="/video/"], a[href*="/videos/"]'
+    ) as HTMLAnchorElement | null;
+    if (link?.href) return link.href;
+  }
+  return window.location.href;
+}
+
+/**
+ * The video the user is actually looking at: the one with the most area on screen (playing ones first).
+ * Pages like Instagram keep the feed and the neighbouring reels loaded behind the current one.
+ */
+function pickMainVideo(): HTMLVideoElement | null {
+  const viewW = window.innerWidth;
+  const viewH = window.innerHeight;
+  let best: HTMLVideoElement | null = null;
+  let bestScore = 0;
+  document.querySelectorAll('video').forEach((v) => {
+    const r = v.getBoundingClientRect();
+    const w = Math.max(0, Math.min(r.right, viewW) - Math.max(r.left, 0));
+    const h = Math.max(0, Math.min(r.bottom, viewH) - Math.max(r.top, 0));
+    if (w < 120 || h < 80) return; // hidden, off screen or a tiny preview
+    const score = w * h * (v.paused ? 1 : 2);
+    if (score > bestScore) {
+      best = v;
+      bestScore = score;
+    }
+  });
+  return best;
+}
+
+function getBestVideoTitle(videoEl?: HTMLVideoElement | null): string {
   if (cachedTopTitle) {
     return cleanTabTitle(cachedTopTitle);
+  }
+
+  // The tab only says "Instagram": name the file after the post's code instead.
+  if (/(^|\.)instagram\.com$/i.test(window.location.hostname)) {
+    const code = platformPermalink(videoEl ?? pickMainVideo())?.match(/\/(?:p|reels?|tv)\/([\w-]+)/)?.[1];
+    return code ? `Instagram ${code}` : 'Instagram video';
   }
 
   const isYouTube = window.location.hostname.includes('youtube.com') || window.location.hostname.includes('youtu.be');
@@ -55,6 +111,11 @@ function getBestVideoTitle(): string {
 let latestSniffedMediaUrl = '';
 
 function getMediaSource(videoEl?: HTMLVideoElement | null): string {
+  const permalink = platformPermalink(videoEl);
+  if (permalink) {
+    return permalink;
+  }
+
   if (latestSniffedMediaUrl) {
     return latestSniffedMediaUrl;
   }
@@ -96,6 +157,33 @@ const QUALITY_OPTIONS: QualityItem[] = [
 /** The user closed the floating button with its X: keep it hidden until the page is reloaded. */
 let videoBarDismissed = false;
 
+/** Video the floating panel follows on platform sites (see followVideo). */
+let panelVideo: HTMLVideoElement | null = null;
+let followFrame = 0;
+
+/**
+ * Keeps a panel that lives in <body> pinned to the top-right corner of its video. Used on
+ * platform sites, whose players clip or cover anything placed inside them.
+ */
+function followVideo(panel: HTMLElement, video: HTMLVideoElement): void {
+  cancelAnimationFrame(followFrame);
+  const step = () => {
+    if (!panel.isConnected) return;
+    const r = video.getBoundingClientRect();
+    const viewW = document.documentElement.clientWidth;
+    const onScreen = video.isConnected && r.width > 0 && r.bottom > 40 && r.top < window.innerHeight - 40;
+    panel.style.setProperty('display', onScreen ? 'flex' : 'none', 'important');
+    if (onScreen) {
+      panel.style.setProperty('position', 'fixed', 'important');
+      panel.style.setProperty('right', 'auto', 'important');
+      panel.style.setProperty('top', `${Math.max(r.top, 0) + 10}px`, 'important');
+      panel.style.setProperty('left', `${Math.max(Math.min(r.right, viewW) - panel.offsetWidth - 18, 4)}px`, 'important');
+    }
+    followFrame = requestAnimationFrame(step);
+  };
+  step();
+}
+
 function injectVideoBar(customMediaUrl?: string): void {
   if (customMediaUrl && !customMediaUrl.endsWith('.ts')) {
     latestSniffedMediaUrl = customMediaUrl;
@@ -110,9 +198,12 @@ function injectVideoBar(customMediaUrl?: string): void {
   }
 
   // Find the video element on page or frame
-  const videoEl = document.querySelector('video') as HTMLVideoElement | null;
   const isYouTube = window.location.hostname.includes('youtube.com') || window.location.hostname.includes('youtu.be');
   const isInIframe = window.self !== window.top;
+  const floating = isPlatformSite() && !isInIframe;
+  const videoEl = isYouTube
+    ? pickMainVideo() || (document.querySelector('video') as HTMLVideoElement | null)
+    : pickMainVideo();
 
   // On YouTube, only show on video watch/shorts pages
   if (isYouTube && !window.location.href.includes('/watch') && !window.location.href.includes('/shorts/')) {
@@ -129,6 +220,8 @@ function injectVideoBar(customMediaUrl?: string): void {
       || document.querySelector('#ytd-player')
       || videoEl?.parentElement
       || document.body;
+  } else if (videoEl && floating) {
+    targetContainer = document.body;
   } else if (videoEl) {
     targetContainer = (videoEl.closest('.video-js, .player-container, .html5-video-player, .jwplayer, .plyr, #player') as HTMLElement)
       || videoEl.parentElement
@@ -148,8 +241,8 @@ function injectVideoBar(customMediaUrl?: string): void {
 
   if (!targetContainer) return;
 
-  // If already attached to this targetContainer, nothing to re-inject
-  if (existingPanel && targetContainer.contains(existingPanel)) {
+  // If already attached to this targetContainer (or already following this video), nothing to re-inject
+  if (existingPanel && (floating ? panelVideo === videoEl : targetContainer.contains(existingPanel))) {
     return;
   }
 
@@ -350,11 +443,12 @@ function injectVideoBar(customMediaUrl?: string): void {
       e.stopPropagation();
       dropdown.classList.remove('tg-open');
 
-      const videoTitle = getBestVideoTitle();
-      let mediaUrl = latestSniffedMediaUrl || customMediaUrl || getMediaSource(videoEl);
+      const videoTitle = getBestVideoTitle(videoEl);
+      const permalink = platformPermalink(videoEl);
+      let mediaUrl = permalink || latestSniffedMediaUrl || customMediaUrl || getMediaSource(videoEl);
 
       // If still missing direct stream, query the background sniffer for any video/stream captured on this tab
-      if (!mediaUrl || mediaUrl.startsWith('blob:') || mediaUrl === window.location.href) {
+      if (!permalink && (!mediaUrl || mediaUrl.startsWith('blob:') || mediaUrl === window.location.href)) {
         try {
           const bgRes = await new Promise<any>((res) => {
             chrome.runtime.sendMessage({ type: 'get_sniffed_media' }, res);
@@ -455,13 +549,21 @@ function injectVideoBar(customMediaUrl?: string): void {
   panel.appendChild(btnWrap);
   panel.appendChild(closeBtn);
   targetContainer.appendChild(panel);
+
+  panelVideo = videoEl;
+  if (floating && videoEl) {
+    followVideo(panel, videoEl);
+  }
 }
 
-// If in an iframe, report video as soon as it appears or plays
+/** Videos that already have our listeners (scans run often; listeners must be added only once). */
+const watchedVideos = new WeakSet<HTMLVideoElement>();
+
+// Report each video as soon as it appears or plays
 function scanFrameVideos(): void {
-  const video = document.querySelector('video');
-  if (video) {
-    injectVideoBar();
+  document.querySelectorAll('video').forEach((video) => {
+    if (watchedVideos.has(video)) return;
+    watchedVideos.add(video);
 
     const reportMedia = () => {
       const src = video.src || video.querySelector('source')?.src;
@@ -469,8 +571,8 @@ function scanFrameVideos(): void {
         chrome.runtime.sendMessage({
           type: 'report_iframe_media',
           payload: {
-            url: src.startsWith('blob:') ? window.location.href : src,
-            filename: `${safeFileTitle(getBestVideoTitle())}.mp4`,
+            url: platformPermalink(video) || (src.startsWith('blob:') ? window.location.href : src),
+            filename: `${safeFileTitle(getBestVideoTitle(video))}.mp4`,
             mimeType: 'video/mp4',
             isStream: src.includes('.m3u8'),
             sizeFormatted: 'Video Stream',
@@ -488,7 +590,20 @@ function scanFrameVideos(): void {
       injectVideoBar();
       reportMedia();
     });
-  }
+  });
+}
+
+let scanQueued = false;
+
+/** Runs a scan at most every 250 ms: busy pages (Instagram, X...) mutate the DOM constantly. */
+function queueScan(): void {
+  if (scanQueued) return;
+  scanQueued = true;
+  setTimeout(() => {
+    scanQueued = false;
+    scanFrameVideos();
+    injectVideoBar();
+  }, 250);
 }
 
 // Periodic check and event listeners
@@ -497,11 +612,11 @@ function initScanner(): void {
   injectVideoBar();
 
   // Watch DOM mutations (e.g. dynamic iframe loading, tabs switching)
-  const observer = new MutationObserver(() => {
-    scanFrameVideos();
-    injectVideoBar();
-  });
+  const observer = new MutationObserver(queueScan);
   observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+
+  // Scrolling a feed / reel viewer changes which video is on screen
+  window.addEventListener('scroll', queueScan, { capture: true, passive: true });
 
   // YouTube SPA navigation events
   window.addEventListener('yt-navigate-finish', () => {
@@ -538,8 +653,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
   if (msg.type === 'get_page_media') {
     const isYouTube = window.location.hostname.includes('youtube.com') || window.location.hostname.includes('youtu.be');
-    const title = getBestVideoTitle();
-    const url = getMediaSource(document.querySelector('video'));
+    const video = pickMainVideo() || document.querySelector('video');
+    const title = getBestVideoTitle(video);
+    const url = getMediaSource(video);
 
     sendResponse({
       title,

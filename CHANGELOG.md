@@ -2,6 +2,13 @@
 
 Cambios importantes de TurboGet, del más reciente al más antiguo.
 
+## 2026-12-02 — Botón de descarga en Instagram y redes sociales
+
+### Corregido
+- El botón "Descargar este vídeo" no aparecía en Instagram: se pegaba al primer vídeo de la página (el feed o un reel escondido) en lugar del que estás viendo. Ahora elige el vídeo visible, lo sigue al hacer scroll y flota por encima del reproductor en Instagram, X, TikTok, Facebook y similares.
+- En esas redes se descarga el enlace del post o reel en vez de un trozo del vídeo capturado de la red.
+- La extensión añadía escuchadores repetidos a los vídeos en cada cambio de la página; ahora se añaden una vez y el escaneo se limita a uno cada 250 ms.
+
 ## 2026-12-01 — Playlists, formatos y fiabilidad
 
 ### Añadido
