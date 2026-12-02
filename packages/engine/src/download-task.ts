@@ -167,9 +167,17 @@ export class DownloadTask extends EventEmitter {
         'facebook.com',
         'fb.watch',
         'twitch.tv',
+        'kick.com',
         'dailymotion.com',
+        'rumble.com',
+        'streamable.com',
         'soundcloud.com',
         'bilibili.com',
+        'threads.net',
+        'threads.com',
+        'reddit.com',
+        'redd.it',
+        'bsky.app',
       ];
       return mediaDomains.some((d) => host === d || host.endsWith('.' + d));
     } catch {

@@ -223,6 +223,9 @@ https://cdn.example.com/segments/segment_2.ts
     assert.strictEqual(DownloadTask.isMediaPlatformUrl('https://www.tiktok.com/@user/video/12345'), true);
     assert.strictEqual(DownloadTask.isMediaPlatformUrl('https://x.com/user/status/12345'), true);
     assert.strictEqual(DownloadTask.isMediaPlatformUrl('https://twitch.tv/streamer'), true);
+    assert.strictEqual(DownloadTask.isMediaPlatformUrl('https://www.instagram.com/reel/DgbJ-QBBoYI/'), true);
+    assert.strictEqual(DownloadTask.isMediaPlatformUrl('https://www.reddit.com/r/videos/comments/abc123/title/'), true);
+    assert.strictEqual(DownloadTask.isMediaPlatformUrl('https://www.threads.com/@user/post/abc123'), true);
 
     // Negative tests for direct files
     assert.strictEqual(DownloadTask.isMediaPlatformUrl('https://example.com/files/archive.zip'), false);

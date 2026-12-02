@@ -59,7 +59,7 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 - **HTTP, HTTPS y FTP**, con autenticación Basic y Digest, proxy del sistema o manual.
 
 ### Vídeo y audio
-- **YouTube, Instagram (reels y posts), X / Twitter, TikTok, Facebook, Vimeo, Twitch, Dailymotion, SoundCloud y más de mil sitios** a través de [yt-dlp](https://github.com/yt-dlp/yt-dlp): vídeo en la mejor calidad, 1080p, 720p, 480p, 360p o **solo audio en MP3**.
+- **YouTube, Instagram (reels y posts), X / Twitter, TikTok, Facebook, Threads, Reddit, Bluesky, Vimeo, Twitch, Kick, Rumble, Dailymotion, SoundCloud y más de mil sitios** a través de [yt-dlp](https://github.com/yt-dlp/yt-dlp): vídeo en la mejor calidad, 1080p, 720p, 480p, 360p o **solo audio en MP3**.
 - **Playlists**: muestra la lista de vídeos para marcar cuáles bajar y los guarda en una carpeta con el nombre de la lista.
 - **Volver a descargar en otro formato** desde el menú contextual (por ejemplo, un vídeo ya bajado como MP3).
 - **Streams HLS (`.m3u8`) y MPEG-DASH (`.mpd`)**: descarga los fragmentos en paralelo y los une sin recomprimir con FFmpeg.
@@ -150,7 +150,7 @@ La extensión escucha `chrome.downloads.onDeterminingFilename`. Ese evento llega
 
 ### Vídeos
 
-Las URLs de sitios de vídeo van a **yt-dlp**. En redes sociales el vídeo llega al navegador en trozos (MSE), así que la extensión no manda lo que captura de la red: manda el enlace del post o reel (`instagram.com/reel/...`, `x.com/.../status/...`), junto con las cookies de la sesión para los que piden estar conectado. TurboGet elige el formato (prefiere H.264 + AAC en MP4, lo que reproduce cualquier equipo), le pasa FFmpeg para unir vídeo y audio o convertir a MP3, y lee el progreso de su salida. Para playlists usa `--flat-playlist`, que lista los vídeos en segundos sin descargar nada. Si una descarga falla usando las cookies del navegador, la reintenta sin ellas, y si yt-dlp solo deja una de las partes (`.f251.webm`), lo marca como error en lugar de darlo por bueno.
+Las URLs de sitios de vídeo van a **yt-dlp**. En redes sociales el vídeo llega al navegador en trozos (MSE), así que la extensión no manda lo que captura de la red: manda el enlace del post o reel (`instagram.com/reel/...`, `x.com/.../status/...`), junto con las cookies de la sesión para los que piden estar conectado (Instagram no deja bajar nada sin sesión). En un feed, sube por el HTML desde el vídeo hasta encontrar el enlace de su post; si en ese punto hay varios posts, se queda con el enlace más cercano al vídeo en pantalla. TurboGet elige el formato (prefiere H.264 + AAC en MP4, lo que reproduce cualquier equipo), le pasa FFmpeg para unir vídeo y audio o convertir a MP3, y lee el progreso de su salida. Para playlists usa `--flat-playlist`, que lista los vídeos en segundos sin descargar nada. Si una descarga falla usando las cookies del navegador, la reintenta sin ellas, y si yt-dlp solo deja una de las partes (`.f251.webm`), lo marca como error en lugar de darlo por bueno.
 
 ---
 

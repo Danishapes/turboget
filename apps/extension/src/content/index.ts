@@ -29,27 +29,76 @@ function safeFileTitle(title: string): string {
  * Social / streaming sites that play video in pieces (MSE): the sniffed URLs are useless fragments,
  * yt-dlp needs the post's own link. Feeds and reel viewers also keep several <video> loaded at once.
  */
-const PLATFORM_HOSTS = /(^|\.)(instagram\.com|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|vimeo\.com|dailymotion\.com|twitch\.tv|bilibili\.com)$/i;
+const PLATFORM_HOSTS = /(^|\.)(instagram\.com|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|threads\.net|threads\.com|reddit\.com|bsky\.app|pinterest\.[a-z.]+|linkedin\.com|vimeo\.com|dailymotion\.com|twitch\.tv|kick\.com|rumble\.com|bilibili\.com|vk\.com|9gag\.com|streamable\.com)$/i;
+
+/** Feeds where the page URL is the timeline, never a video: without a post link there's nothing to send. */
+const FEED_HOSTS = /(^|\.)(instagram\.com|tiktok\.com|facebook\.com|twitter\.com|x\.com|threads\.net|threads\.com|reddit\.com|bsky\.app|pinterest\.[a-z.]+|linkedin\.com)$/i;
+
+/** Path of a single post / video on those sites; group 1 is its id. */
+const POST_PATH = /\/(?:p|reels?|tv|videos?|status|posts?|pin|comments|shorts)\/([\w-]+)/;
+
+/** Id of the post a path points to, or undefined. Ignores Reddit's "/r/<name>" so r/videos isn't a post. */
+function postIdOf(pathname: string): string | undefined {
+  if (/\/reels?\/audio\//.test(pathname)) return undefined; // Instagram's "original audio" page, not a post
+  return pathname.replace(/^\/r\/[^/]+/, '').match(POST_PATH)?.[1];
+}
 
 function isPlatformSite(): boolean {
   return PLATFORM_HOSTS.test(window.location.hostname);
 }
 
-/** Link to the post that owns this video, for yt-dlp. Null when the site is not a known platform. */
+/**
+ * Link of the post that holds this video in a feed. Climbs from the video until an ancestor contains
+ * post links; if that ancestor already holds several posts, keeps the link closest to the video on screen.
+ */
+function findPostLink(videoEl: HTMLVideoElement): string | null {
+  const v = videoEl.getBoundingClientRect();
+  const videoMid = (v.top + v.bottom) / 2;
+  let node: HTMLElement | null = videoEl.parentElement;
+  for (let depth = 0; node && node !== document.body && depth < 60; depth++, node = node.parentElement) {
+    const byPost = new Map<string, HTMLAnchorElement>();
+    node.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
+      let id: string | undefined;
+      try {
+        const u = new URL(a.href);
+        if (u.hostname !== window.location.hostname) return;
+        id = postIdOf(u.pathname);
+      } catch {
+        return;
+      }
+      if (id && !byPost.has(id)) byPost.set(id, a);
+    });
+    if (byPost.size === 0) continue;
+    if (byPost.size === 1) return byPost.values().next().value!.href;
+
+    let best: HTMLAnchorElement | null = null;
+    let bestDist = Infinity;
+    byPost.forEach((a) => {
+      const r = a.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return;
+      const dist = Math.abs((r.top + r.bottom) / 2 - videoMid);
+      if (dist < bestDist) {
+        best = a;
+        bestDist = dist;
+      }
+    });
+    return best ? (best as HTMLAnchorElement).href : null;
+  }
+  return null;
+}
+
+/**
+ * Link to the post that owns this video, for yt-dlp. Null when the site is not a known platform;
+ * '' when it is a feed and the video's post could not be found (the feed URL would only fail).
+ */
 function platformPermalink(videoEl?: HTMLVideoElement | null): string | null {
   if (!isPlatformSite()) return null;
-  if (/\/(p|reels?|tv|videos?)\/[\w-]+|\/status\/\d+/.test(window.location.pathname)) {
+  if (postIdOf(window.location.pathname) || new URLSearchParams(window.location.search).has('v')) {
     return window.location.href;
   }
-  // In a feed the page URL is the feed itself: take the nearest post link around the video.
-  let node: Element | null = videoEl ?? null;
-  for (let i = 0; node && i < 15; i++, node = node.parentElement) {
-    const link = node.querySelector(
-      'a[href*="/reel/"], a[href*="/p/"], a[href*="/status/"], a[href*="/video/"], a[href*="/videos/"]'
-    ) as HTMLAnchorElement | null;
-    if (link?.href) return link.href;
-  }
-  return window.location.href;
+  const link = videoEl ? findPostLink(videoEl) : null;
+  if (link) return link;
+  return FEED_HOSTS.test(window.location.hostname) ? '' : window.location.href;
 }
 
 /**
@@ -112,8 +161,8 @@ let latestSniffedMediaUrl = '';
 
 function getMediaSource(videoEl?: HTMLVideoElement | null): string {
   const permalink = platformPermalink(videoEl);
-  if (permalink) {
-    return permalink;
+  if (permalink !== null) {
+    return permalink || window.location.href;
   }
 
   if (latestSniffedMediaUrl) {
@@ -445,6 +494,18 @@ function injectVideoBar(customMediaUrl?: string): void {
 
       const videoTitle = getBestVideoTitle(videoEl);
       const permalink = platformPermalink(videoEl);
+
+      // In a feed whose post link we couldn't find, sending the feed URL would only end in an error.
+      if (permalink === '') {
+        const label = triggerBtn.querySelector('.tg-btn-label');
+        const original = label?.textContent ?? '';
+        if (label) label.textContent = 'Abre el post del vídeo y vuelve a intentarlo';
+        setTimeout(() => {
+          if (label) label.textContent = original;
+        }, 4000);
+        return;
+      }
+
       let mediaUrl = permalink || latestSniffedMediaUrl || customMediaUrl || getMediaSource(videoEl);
 
       // If still missing direct stream, query the background sniffer for any video/stream captured on this tab

@@ -7,6 +7,8 @@ Cambios importantes de TurboGet, del más reciente al más antiguo.
 ### Corregido
 - El botón "Descargar este vídeo" no aparecía en Instagram: se pegaba al primer vídeo de la página (el feed o un reel escondido) en lugar del que estás viendo. Ahora elige el vídeo visible, lo sigue al hacer scroll y flota por encima del reproductor en Instagram, X, TikTok, Facebook y similares.
 - En esas redes se descarga el enlace del post o reel en vez de un trozo del vídeo capturado de la red.
+- En el feed de Instagram se mandaba la dirección del feed (`instagram.com/?hl=es`) y yt-dlp fallaba con "Unable to extract": ahora busca el enlace del post que contiene el vídeo. Si no lo encuentra, el botón pide abrir el post en lugar de mandar algo que va a fallar.
+- Más redes reconocidas: Threads, Reddit, Bluesky, Pinterest, LinkedIn, Kick, Rumble, VK, 9GAG y Streamable.
 - La extensión añadía escuchadores repetidos a los vídeos en cada cambio de la página; ahora se añaden una vez y el escaneo se limita a uno cada 250 ms.
 
 ## 2026-12-01 — Playlists, formatos y fiabilidad
