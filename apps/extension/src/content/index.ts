@@ -110,18 +110,38 @@ function pickMainVideo(): HTMLVideoElement | null {
   const viewH = window.innerHeight;
   let best: HTMLVideoElement | null = null;
   let bestScore = 0;
+  const scores = new Map<HTMLVideoElement, number>();
   document.querySelectorAll('video').forEach((v) => {
     const r = v.getBoundingClientRect();
     const w = Math.max(0, Math.min(r.right, viewW) - Math.max(r.left, 0));
     const h = Math.max(0, Math.min(r.bottom, viewH) - Math.max(r.top, 0));
     if (w < 120 || h < 80) return; // hidden, off screen or a tiny preview
-    const score = w * h * (v.paused ? 1 : 2);
+    let score = w * h * (v.paused ? 1 : 2);
+    // A video covered by something else (the feed behind an open post) barely counts.
+    if (!isOnTop(v, Math.max(r.left, 0) + w / 2, Math.max(r.top, 0) + h / 2)) score *= 0.05;
+    scores.set(v, score);
     if (score > bestScore) {
       best = v;
       bestScore = score;
     }
   });
+  // Keep the current video while it is still a good candidate: switching rebuilds the button,
+  // and doing that while the user is clicking it swallows the click.
+  const current = panelVideo ? scores.get(panelVideo) : undefined;
+  if (current !== undefined && current >= bestScore * 0.6) return panelVideo;
   return best;
+}
+
+/** True when the video (or its own player overlay) is what the user sees at this point of the screen. */
+function isOnTop(video: HTMLVideoElement, x: number, y: number): boolean {
+  const hit = document.elementFromPoint(x, y);
+  if (!hit || hit === video || hit.closest(`#${PANEL_ID}`)) return true;
+  // Players lay transparent controls over the video: accept anything inside the video's nearby ancestors.
+  let anc: Element | null = video.parentElement;
+  for (let i = 0; anc && i < 6; i++, anc = anc.parentElement) {
+    if (anc.contains(hit)) return true;
+  }
+  return false;
 }
 
 function getBestVideoTitle(videoEl?: HTMLVideoElement | null): string {
@@ -211,11 +231,15 @@ let panelVideo: HTMLVideoElement | null = null;
 let followFrame = 0;
 
 /**
- * Keeps a panel that lives in <body> pinned to the top-right corner of its video. Used on
- * platform sites, whose players clip or cover anything placed inside them.
+ * Keeps a floating panel pinned to the top-right corner of its video. Used on platform sites,
+ * whose players clip or cover anything placed inside them.
  */
 function followVideo(panel: HTMLElement, video: HTMLVideoElement): void {
   cancelAnimationFrame(followFrame);
+  // Inside a modal, "position: fixed" may be relative to a transformed ancestor instead of the
+  // screen: measure where the panel really lands and correct by the difference.
+  let offsetX = 0;
+  let offsetY = 0;
   const step = () => {
     if (!panel.isConnected) return;
     const r = video.getBoundingClientRect();
@@ -223,14 +247,35 @@ function followVideo(panel: HTMLElement, video: HTMLVideoElement): void {
     const onScreen = video.isConnected && r.width > 0 && r.bottom > 40 && r.top < window.innerHeight - 40;
     panel.style.setProperty('display', onScreen ? 'flex' : 'none', 'important');
     if (onScreen) {
+      const wantTop = Math.max(r.top, 0) + 10;
+      const wantLeft = Math.max(Math.min(r.right, viewW) - panel.offsetWidth - 18, 4);
       panel.style.setProperty('position', 'fixed', 'important');
       panel.style.setProperty('right', 'auto', 'important');
-      panel.style.setProperty('top', `${Math.max(r.top, 0) + 10}px`, 'important');
-      panel.style.setProperty('left', `${Math.max(Math.min(r.right, viewW) - panel.offsetWidth - 18, 4)}px`, 'important');
+      panel.style.setProperty('top', `${wantTop + offsetY}px`, 'important');
+      panel.style.setProperty('left', `${wantLeft + offsetX}px`, 'important');
+      const got = panel.getBoundingClientRect();
+      offsetX += wantLeft - got.left;
+      offsetY += wantTop - got.top;
     }
     followFrame = requestAnimationFrame(step);
   };
   step();
+}
+
+/**
+ * Where the floating panel lives: inside the modal that holds the video (Instagram's open post,
+ * a reel viewer...) or else <body>. Outside the modal, the site treats a click on the button as a
+ * click outside the post: it closes it or the page is inert and the click never arrives.
+ */
+function floatingHost(video: HTMLVideoElement): HTMLElement {
+  return (video.closest('dialog, [role="dialog"], [aria-modal="true"], [popover]') as HTMLElement | null) || document.body;
+}
+
+/** Keeps the site's own handlers (close-on-outside-click, pause-on-tap...) from seeing clicks on the panel. */
+function isolatePanelEvents(panel: HTMLElement): void {
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend', 'contextmenu']) {
+    panel.addEventListener(type, (e) => e.stopPropagation());
+  }
 }
 
 function injectVideoBar(customMediaUrl?: string): void {
@@ -270,7 +315,7 @@ function injectVideoBar(customMediaUrl?: string): void {
       || videoEl?.parentElement
       || document.body;
   } else if (videoEl && floating) {
-    targetContainer = document.body;
+    targetContainer = floatingHost(videoEl);
   } else if (videoEl) {
     targetContainer = (videoEl.closest('.video-js, .player-container, .html5-video-player, .jwplayer, .plyr, #player') as HTMLElement)
       || videoEl.parentElement
@@ -291,7 +336,10 @@ function injectVideoBar(customMediaUrl?: string): void {
   if (!targetContainer) return;
 
   // If already attached to this targetContainer (or already following this video), nothing to re-inject
-  if (existingPanel && (floating ? panelVideo === videoEl : targetContainer.contains(existingPanel))) {
+  if (
+    existingPanel &&
+    (floating ? panelVideo === videoEl && existingPanel.parentElement === targetContainer : targetContainer.contains(existingPanel))
+  ) {
     return;
   }
 
@@ -575,12 +623,9 @@ function injectVideoBar(customMediaUrl?: string): void {
     dropdown.classList.toggle('tg-open');
   });
 
-  // Close dropdown on outside click
-  document.addEventListener('click', (e) => {
-    if (!panel.contains(e.target as Node)) {
-      dropdown.classList.remove('tg-open');
-    }
-  });
+  // Clicks inside the panel stop here, so any click that reaches the page is outside it
+  // (closeDropdownOnOutsideClick closes the menu).
+  isolatePanelEvents(panel);
 
   // X: hide the button on this page (it comes back after reloading the page)
   const closeBtn = document.createElement('button');
@@ -667,8 +712,14 @@ function queueScan(): void {
   }, 250);
 }
 
+/** One listener for the whole page (the panel is rebuilt often; a listener per panel would pile up). */
+function closeDropdownOnOutsideClick(): void {
+  document.getElementById(PANEL_ID)?.querySelector('.tg-dropdown.tg-open')?.classList.remove('tg-open');
+}
+
 // Periodic check and event listeners
 function initScanner(): void {
+  document.addEventListener('click', closeDropdownOnOutsideClick);
   scanFrameVideos();
   injectVideoBar();
 
