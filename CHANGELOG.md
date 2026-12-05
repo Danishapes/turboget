@@ -2,6 +2,13 @@
 
 Cambios importantes de TurboGet, del más reciente al más antiguo.
 
+## 2026-12-05 — Vídeos de WhatsApp Web
+
+### Corregido
+- Descargar un estado o un vídeo de chat en WhatsApp Web fallaba con "yt-dlp falló: Unsupported URL". WhatsApp descifra sus vídeos dentro de la pestaña y los sirve desde su propio service worker (`web.whatsapp.com/stream/video?key=...`), así que esa dirección no lleva a ningún sitio fuera de la página. Ahora la extensión copia el vídeo ya descifrado desde la página, se lo pasa a TurboGet y aparece en la lista como cualquier descarga, en la carpeta Video, con el nombre `WhatsApp estado <fecha hora>.mp4`.
+- En WhatsApp el menú del botón ofrece solo "Calidad original": el vídeo es el que es, no hay calidades que elegir.
+- Desde el popup de la extensión también funciona: pide a la pestaña que copie el vídeo.
+
 ## 2026-12-02 — Botón de descarga en Instagram y redes sociales
 
 ### Corregido

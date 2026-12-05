@@ -2,11 +2,13 @@ import { NativeMessagingClient } from './native-client.ts';
 import { DownloadInterceptor } from './interceptor.ts';
 import { setupContextMenus } from './context-menus.ts';
 import { MediaSniffer } from './media-sniffer.ts';
+import { grabInTab, isPageOnlyMediaUrl, setupPageUploads } from './page-upload.ts';
 
 const nativeClient = new NativeMessagingClient();
 const interceptor = new DownloadInterceptor(nativeClient);
 const mediaSniffer = new MediaSniffer();
 setupContextMenus(nativeClient);
+setupPageUploads(nativeClient);
 
 // Forward status and media events
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -74,6 +76,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     const payload = msg.payload || {};
     const url = payload.url;
     const referrer = payload.referrer || sender.tab?.url;
+
+    // WhatsApp Web & co.: only the tab can read the file (from the popup or the sniffed list).
+    if (isPageOnlyMediaUrl(url) || isPageOnlyMediaUrl(referrer)) {
+      grabInTab(sender.tab?.id).then(sendResponse);
+      return true;
+    }
 
     (async () => {
       let cookieString = '';

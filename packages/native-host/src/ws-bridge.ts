@@ -3,6 +3,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
+import { StagedFiles } from './staged-files.ts';
 
 /**
  * Ports the bridge tries in order (the browser extension probes the same list).
@@ -26,6 +27,8 @@ export class WebSocketBridge {
   public token: string;
   private configDir: string;
   private options: WebSocketBridgeOptions;
+  /** Bytes uploaded by the extension (media only the page can read), served back to the engine. */
+  private staged = new StagedFiles();
 
   constructor(options: WebSocketBridgeOptions = {}) {
     this.options = options;
@@ -71,6 +74,7 @@ export class WebSocketBridge {
   }
 
   stop(): Promise<void> {
+    this.staged.clear();
     return new Promise((resolve) => {
       if (this.server) {
         if (typeof (this.server as any).closeAllConnections === 'function') {
@@ -127,7 +131,15 @@ export class WebSocketBridge {
       return;
     }
 
-    // 4. Token Authentication for mutating operations (or extension origin)
+    // 4. Staged file for the engine. No token: the random 128-bit id is the secret, and the
+    //    engine's request carries no Origin (a web page's would be rejected above).
+    const stagedMatch = url.pathname.match(/^\/api\/staged\/([a-f0-9]{32})$/);
+    if (stagedMatch && (req.method === 'GET' || req.method === 'HEAD')) {
+      this.staged.serve(stagedMatch[1], req, res);
+      return;
+    }
+
+    // 5. Token Authentication for mutating operations (or extension origin)
     const queryToken = url.searchParams.get('token');
     const headerToken = req.headers['x-turboget-token'] || (req.headers['authorization']?.replace('Bearer ', ''));
     const providedToken = queryToken || headerToken;
@@ -136,6 +148,11 @@ export class WebSocketBridge {
     if (!isAuthorizedOrigin && providedToken !== this.token) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Unauthorized: Invalid authentication token' }));
+      return;
+    }
+
+    if (url.pathname === '/api/stage' && req.method === 'POST') {
+      this.staged.receive(req, res, String(req.headers['content-type'] ?? ''));
       return;
     }
 

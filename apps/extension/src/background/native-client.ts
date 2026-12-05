@@ -197,6 +197,31 @@ export class NativeMessagingClient {
     return { success: false, error: 'TurboGet no está abierto' };
   }
 
+  /**
+   * Uploads bytes to the app (media only the page can read, e.g. WhatsApp Web) and returns the
+   * local URL the app serves them at, ready for sendDownload. Needs the HTTP bridge: the native
+   * host cannot carry big files.
+   */
+  async stageFile(data: Blob): Promise<{ url?: string; error?: string }> {
+    if (!(await this.pingHttp())) return { error: 'TurboGet no está abierto' };
+    try {
+      const res = await fetchWithTimeout(
+        `http://127.0.0.1:${this.wsPort}/api/stage`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': data.type || 'application/octet-stream', 'X-TurboGet-Token': this.wsToken },
+          body: data,
+        },
+        120000
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.path) return { error: body?.error || `HTTP ${res.status}` };
+      return { url: `http://127.0.0.1:${this.wsPort}${body.path}` };
+    } catch (e) {
+      return { error: (e as Error)?.message ?? String(e) };
+    }
+  }
+
   async sendAddDownload(downloadData: any): Promise<{ success: boolean; queued?: boolean; error?: string }> {
     return this.sendDownload(downloadData);
   }

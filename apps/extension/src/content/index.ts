@@ -1,6 +1,8 @@
 // TurboGet Content Script: floating video download panel & quality selector
 // Supports top windows, nested iframes (embedded players) and media sniffing
 
+import { grabPageVideo, isPageOnlySite } from './page-grab.ts';
+
 const PANEL_ID = 'turboget-overlay-panel';
 let cachedTopTitle = '';
 
@@ -222,6 +224,33 @@ const QUALITY_OPTIONS: QualityItem[] = [
   { id: '360p', label: 'MP4 • Básico (360p)', resBadge: '360p', badgeClass: 'tg-badge-sd', ext: 'mp4', isAudio: false },
   { id: 'audio', label: 'Solo Audio • MP3 (320kbps)', resBadge: 'MP3', badgeClass: 'tg-badge-audio', ext: 'mp3', isAudio: true },
 ];
+
+/** Sites whose video is copied from the page as is (WhatsApp Web): no qualities to choose from. */
+const ORIGINAL_ONLY: QualityItem[] = [
+  { id: 'original', label: 'MP4 • Calidad original', resBadge: 'MP4', badgeClass: 'tg-badge-fhd', ext: 'mp4', isAudio: false },
+];
+
+function qualityOptions(): QualityItem[] {
+  return isPageOnlySite() ? ORIGINAL_ONLY : QUALITY_OPTIONS;
+}
+
+/** Copies the page's own video and sends it to TurboGet, showing the progress on the button. */
+async function sendPageOnlyVideo(triggerBtn: HTMLButtonElement, videoEl: HTMLVideoElement | null): Promise<void> {
+  const label = triggerBtn.querySelector('.tg-btn-label');
+  const original = label?.textContent ?? '';
+  const show = (text: string) => {
+    if (label) label.textContent = text;
+  };
+  triggerBtn.disabled = true;
+  const res = await grabPageVideo(videoEl ?? pickMainVideo(), show);
+  triggerBtn.disabled = false;
+  if (res.success) triggerBtn.classList.add('tg-success');
+  show(res.success ? '¡Enviado a TurboGet!' : `No se pudo: ${res.error ?? 'error desconocido'}`);
+  setTimeout(() => {
+    triggerBtn.classList.remove('tg-success');
+    show(original);
+  }, res.success ? 3000 : 6000);
+}
 
 /** The user closed the floating button with its X: keep it hidden until the page is reloaded. */
 let videoBarDismissed = false;
@@ -527,7 +556,7 @@ function injectVideoBar(customMediaUrl?: string): void {
   `;
   dropdown.appendChild(headerDiv);
 
-  QUALITY_OPTIONS.forEach((item) => {
+  qualityOptions().forEach((item) => {
     const row = document.createElement('div');
     row.className = 'tg-menu-item';
     row.dataset.quality = item.id;
@@ -539,6 +568,11 @@ function injectVideoBar(customMediaUrl?: string): void {
     row.addEventListener('click', async (e) => {
       e.stopPropagation();
       dropdown.classList.remove('tg-open');
+
+      if (isPageOnlySite()) {
+        await sendPageOnlyVideo(triggerBtn, videoEl);
+        return;
+      }
 
       const videoTitle = getBestVideoTitle(videoEl);
       const permalink = platformPermalink(videoEl);
@@ -763,6 +797,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
+  // The popup chose a WhatsApp video: only this page can read it (top frame only, or every frame answers).
+  if (msg.type === 'grab_page_video') {
+    if (window.self !== window.top) return false;
+    grabPageVideo(pickMainVideo() || document.querySelector('video')).then(sendResponse);
+    return true;
+  }
+
   if (msg.type === 'get_page_media') {
     const isYouTube = window.location.hostname.includes('youtube.com') || window.location.hostname.includes('youtu.be');
     const video = pickMainVideo() || document.querySelector('video');
@@ -773,7 +814,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       title,
       url,
       isYouTube,
-      qualities: QUALITY_OPTIONS.map((q) => ({
+      qualities: qualityOptions().map((q) => ({
         id: q.id,
         label: q.label,
         resBadge: q.resBadge,

@@ -76,7 +76,7 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 
 ### Integración con el navegador
 - **Captura automática** de las descargas de Chrome, Edge, Brave y Opera según la extensión del archivo (configurable).
-- **Botón "Descargar este vídeo"** sobre los reproductores, con selector de calidad y una X para ocultarlo. En feeds y visores de reels (Instagram, X, TikTok...) aparece sobre el vídeo que estás viendo y lo sigue al hacer scroll.
+- **Botón "Descargar este vídeo"** sobre los reproductores, con selector de calidad y una X para ocultarlo. En feeds y visores de reels (Instagram, X, TikTok...) aparece sobre el vídeo que estás viendo y lo sigue al hacer scroll. En **WhatsApp Web** descarga estados y vídeos de chat.
 - **Abre TurboGet solo** si estaba cerrado cuando capturas una descarga.
 - **Registro de capturas** en las opciones de la extensión, para ver qué pasó con cada descarga.
 
@@ -151,6 +151,8 @@ La extensión escucha `chrome.downloads.onDeterminingFilename`. Ese evento llega
 ### Vídeos
 
 Las URLs de sitios de vídeo van a **yt-dlp**. En redes sociales el vídeo llega al navegador en trozos (MSE), así que la extensión no manda lo que captura de la red: manda el enlace del post o reel (`instagram.com/reel/...`, `x.com/.../status/...`), junto con las cookies de la sesión para los que piden estar conectado (Instagram no deja bajar nada sin sesión). En un feed, sube por el HTML desde el vídeo hasta encontrar el enlace de su post; si en ese punto hay varios posts, se queda con el enlace más cercano al vídeo en pantalla. TurboGet elige el formato (prefiere H.264 + AAC en MP4, lo que reproduce cualquier equipo), le pasa FFmpeg para unir vídeo y audio o convertir a MP3, y lee el progreso de su salida. Para playlists usa `--flat-playlist`, que lista los vídeos en segundos sin descargar nada. Si una descarga falla usando las cookies del navegador, la reintenta sin ellas, y si yt-dlp solo deja una de las partes (`.f251.webm`), lo marca como error en lugar de darlo por bueno.
+
+WhatsApp Web es un caso aparte: cifra sus vídeos de punta a punta y solo la pestaña los descifra, sirviéndolos desde su service worker en una dirección (`/stream/video?key=...`) que fuera de la página no existe. Por eso la extensión lee el vídeo dentro de la página (pidiendo el resto por rangos si el service worker contesta a trozos), lo pasa en bloques de 3 MB a su parte de fondo y lo sube al puente local (`POST /api/stage`). El puente lo guarda en un archivo temporal y lo sirve en `127.0.0.1/api/staged/<id aleatorio>` con soporte de rangos, y TurboGet lo descarga desde ahí como un archivo HTTP más. Los archivos preparados se borran a la hora o al cerrar la app.
 
 ---
 

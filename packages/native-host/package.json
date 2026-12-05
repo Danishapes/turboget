@@ -17,7 +17,7 @@
     "build:index": "esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.mjs",
     "build": "npm run build:host && npm run build:register && npm run build:index",
     "register": "node dist/register.mjs",
-    "test": "node --experimental-strip-types --test test/native-host.test.ts test/e2e-pipe.test.ts"
+    "test": "node --experimental-strip-types --test test/native-host.test.ts test/staged-files.test.ts test/e2e-pipe.test.ts"
   },
   "dependencies": {
     "@turboget/shared": "^1.0.0"
