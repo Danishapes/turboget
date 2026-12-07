@@ -2,6 +2,12 @@
 
 Cambios importantes de TurboGet, del más reciente al más antiguo.
 
+## 2026-12-06 — Extensión 1.0.3: sin peleas entre versiones
+
+### Corregido
+- Tras actualizarse sola, la copia vieja de la extensión seguía viva en las pestañas abiertas y se peleaba con la nueva por el botón: cada una borraba el de la otra y el botón subía y bajaba sin dejar descargar. Ahora una copia vieja detecta que la extensión se recargó y se apaga sola.
+- La versión nueva reutilizaba los estilos que había dejado la vieja en la página, así que le faltaban las reglas nuevas (en WhatsApp el menú se abría hacia abajo, fuera de la pantalla). Ahora cada versión pone los suyos.
+
 ## 2026-12-06 — Extensión 1.0.2: botón usable en los estados de WhatsApp
 
 ### Corregido

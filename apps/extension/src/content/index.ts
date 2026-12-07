@@ -4,6 +4,9 @@
 import { grabPageVideo, isPageOnlySite } from './page-grab.ts';
 
 const PANEL_ID = 'turboget-overlay-panel';
+const EXT_VERSION = chrome.runtime.getManifest().version;
+/** Marks the panels this copy of the script made (an older copy may still be running, see retireIfOrphaned). */
+const INSTANCE_ID = Math.random().toString(36).slice(2);
 let cachedTopTitle = '';
 
 // Query top-level tab title if inside an iframe
@@ -311,6 +314,7 @@ function isolatePanelEvents(panel: HTMLElement): void {
 }
 
 function injectVideoBar(customMediaUrl?: string): void {
+  if (retireIfOrphaned()) return;
   if (customMediaUrl && !customMediaUrl.endsWith('.ts')) {
     latestSniffedMediaUrl = customMediaUrl;
   }
@@ -387,9 +391,11 @@ function injectVideoBar(customMediaUrl?: string): void {
   }
 
   // Inject the panel CSS if not yet present
-  if (!document.getElementById('turboget-overlay-styles')) {
+  // One style sheet per version: reusing the one an older copy left in the page would miss new rules.
+  const stylesId = `turboget-overlay-styles-${EXT_VERSION}`;
+  if (!document.getElementById(stylesId)) {
     const styleEl = document.createElement('style');
-    styleEl.id = 'turboget-overlay-styles';
+    styleEl.id = stylesId;
     styleEl.textContent = `
       #${PANEL_ID} {
         position: absolute !important;
@@ -535,6 +541,7 @@ function injectVideoBar(customMediaUrl?: string): void {
   // Create Panel container
   const panel = document.createElement('div');
   panel.id = PANEL_ID;
+  panel.dataset.tgInstance = INSTANCE_ID;
 
   // Build trigger button
   const triggerBtn = document.createElement('button');
@@ -747,13 +754,42 @@ let scanQueued = false;
 
 /** Runs a scan at most every 250 ms: busy pages (Instagram, X...) mutate the DOM constantly. */
 function queueScan(): void {
-  if (scanQueued) return;
+  if (scanQueued || retireIfOrphaned()) return;
   scanQueued = true;
   setTimeout(() => {
     scanQueued = false;
+    if (retireIfOrphaned()) return;
     scanFrameVideos();
     injectVideoBar();
   }, 250);
+}
+
+let scanObserver: MutationObserver | null = null;
+let scanInterval = 0;
+let retired = false;
+
+/**
+ * When the extension reloads (update), this copy keeps running in open tabs but is cut off from
+ * it: chrome.runtime.id disappears. It then stops for good and leaves the page to the new copy,
+ * instead of fighting it over the button (each one removing the other's panel).
+ */
+function retireIfOrphaned(): boolean {
+  if (retired) return true;
+  let alive = false;
+  try {
+    alive = Boolean(chrome.runtime?.id);
+  } catch {}
+  if (alive) return false;
+
+  retired = true;
+  scanObserver?.disconnect();
+  clearInterval(scanInterval);
+  cancelAnimationFrame(followFrame);
+  window.removeEventListener('scroll', queueScan, { capture: true });
+  document.removeEventListener('click', closeDropdownOnOutsideClick);
+  const panel = document.getElementById(PANEL_ID);
+  if (panel?.dataset.tgInstance === INSTANCE_ID) panel.remove();
+  return true;
 }
 
 /** One listener for the whole page (the panel is rebuilt often; a listener per panel would pile up). */
@@ -770,8 +806,8 @@ function initScanner(): void {
   injectVideoBar();
 
   // Watch DOM mutations (e.g. dynamic iframe loading, tabs switching)
-  const observer = new MutationObserver(queueScan);
-  observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+  scanObserver = new MutationObserver(queueScan);
+  scanObserver.observe(document.body || document.documentElement, { childList: true, subtree: true });
 
   // Scrolling a feed / reel viewer changes which video is on screen
   window.addEventListener('scroll', queueScan, { capture: true, passive: true });
@@ -786,7 +822,8 @@ function initScanner(): void {
   });
 
   // Re-check periodically
-  setInterval(() => {
+  scanInterval = window.setInterval(() => {
+    if (retireIfOrphaned()) return;
     scanFrameVideos();
     injectVideoBar();
   }, 1800);
@@ -796,7 +833,7 @@ function initScanner(): void {
  * After an update the background also injects this script into open tabs, so a tab that loaded
  * meanwhile could get it twice: run once per version (two copies would grab and send twice).
  */
-const INSTANCE_KEY = `__turbogetContent_${chrome.runtime.getManifest().version}`;
+const INSTANCE_KEY = `__turbogetContent_${EXT_VERSION}`;
 const alreadyRunning = Boolean((window as any)[INSTANCE_KEY]);
 (window as any)[INSTANCE_KEY] = true;
 
