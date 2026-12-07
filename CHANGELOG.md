@@ -2,6 +2,11 @@
 
 Cambios importantes de TurboGet, del más reciente al más antiguo.
 
+## 2026-12-06 — Extensión 1.0.2: botón usable en los estados de WhatsApp
+
+### Corregido
+- En los estados de WhatsApp Web, la barra de progreso y la cabecera del estado quedaban encima del botón "Descargar este vídeo" y se llevaban el clic. Ahora el botón flota por encima de toda la página, en la esquina inferior derecha del vídeo, y su menú se abre hacia arriba.
+
 ## 2026-12-06 — Extensión 1.0.1: se actualiza sola
 
 ### Corregido

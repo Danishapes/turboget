@@ -261,9 +261,10 @@ let followFrame = 0;
 
 /**
  * Keeps a floating panel pinned to the top-right corner of its video. Used on platform sites,
- * whose players clip or cover anything placed inside them.
+ * whose players clip or cover anything placed inside them. `bottom`: pinned to the bottom-right
+ * corner instead (WhatsApp statuses put their progress bar and header over the top of the video).
  */
-function followVideo(panel: HTMLElement, video: HTMLVideoElement): void {
+function followVideo(panel: HTMLElement, video: HTMLVideoElement, bottom = false): void {
   cancelAnimationFrame(followFrame);
   // Inside a modal, "position: fixed" may be relative to a transformed ancestor instead of the
   // screen: measure where the panel really lands and correct by the difference.
@@ -276,7 +277,9 @@ function followVideo(panel: HTMLElement, video: HTMLVideoElement): void {
     const onScreen = video.isConnected && r.width > 0 && r.bottom > 40 && r.top < window.innerHeight - 40;
     panel.style.setProperty('display', onScreen ? 'flex' : 'none', 'important');
     if (onScreen) {
-      const wantTop = Math.max(r.top, 0) + 10;
+      const wantTop = bottom
+        ? Math.max(Math.min(r.bottom, window.innerHeight) - panel.offsetHeight - 14, Math.max(r.top, 0) + 10)
+        : Math.max(r.top, 0) + 10;
       const wantLeft = Math.max(Math.min(r.right, viewW) - panel.offsetWidth - 18, 4);
       panel.style.setProperty('position', 'fixed', 'important');
       panel.style.setProperty('right', 'auto', 'important');
@@ -323,7 +326,8 @@ function injectVideoBar(customMediaUrl?: string): void {
   // Find the video element on page or frame
   const isYouTube = window.location.hostname.includes('youtube.com') || window.location.hostname.includes('youtu.be');
   const isInIframe = window.self !== window.top;
-  const floating = isPlatformSite() && !isInIframe;
+  // WhatsApp too: inside its status viewer the progress bar and header sit on top of our button.
+  const floating = (isPlatformSite() || isPageOnlySite()) && !isInIframe;
   const videoEl = isYouTube
     ? pickMainVideo() || (document.querySelector('video') as HTMLVideoElement | null)
     : pickMainVideo();
@@ -474,6 +478,10 @@ function injectVideoBar(customMediaUrl?: string): void {
       }
       .tg-dropdown.tg-open {
         display: flex !important;
+      }
+      #${PANEL_ID}.tg-up .tg-dropdown {
+        top: auto !important;
+        bottom: calc(100% + 5px) !important;
       }
       @keyframes tgFadeIn {
         from { opacity: 0; transform: translateY(-4px); }
@@ -692,7 +700,9 @@ function injectVideoBar(customMediaUrl?: string): void {
 
   panelVideo = videoEl;
   if (floating && videoEl) {
-    followVideo(panel, videoEl);
+    const bottom = isPageOnlySite();
+    panel.classList.toggle('tg-up', bottom); // menu opens upwards from the bottom corner
+    followVideo(panel, videoEl, bottom);
   }
 }
 
