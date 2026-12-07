@@ -3,12 +3,14 @@ import { DownloadInterceptor } from './interceptor.ts';
 import { setupContextMenus } from './context-menus.ts';
 import { MediaSniffer } from './media-sniffer.ts';
 import { grabInTab, isPageOnlyMediaUrl, setupPageUploads } from './page-upload.ts';
+import { setupSelfUpdate } from './self-update.ts';
 
 const nativeClient = new NativeMessagingClient();
 const interceptor = new DownloadInterceptor(nativeClient);
 const mediaSniffer = new MediaSniffer();
 setupContextMenus(nativeClient);
 setupPageUploads(nativeClient);
+setupSelfUpdate();
 
 // Forward status and media events
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

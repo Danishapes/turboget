@@ -753,6 +753,8 @@ function closeDropdownOnOutsideClick(): void {
 
 // Periodic check and event listeners
 function initScanner(): void {
+  // A button left by the previous version (cut off when the extension reloaded) no longer works.
+  document.getElementById(PANEL_ID)?.remove();
   document.addEventListener('click', closeDropdownOnOutsideClick);
   scanFrameVideos();
   injectVideoBar();
@@ -780,14 +782,25 @@ function initScanner(): void {
   }, 1800);
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initScanner);
-} else {
-  initScanner();
+/**
+ * After an update the background also injects this script into open tabs, so a tab that loaded
+ * meanwhile could get it twice: run once per version (two copies would grab and send twice).
+ */
+const INSTANCE_KEY = `__turbogetContent_${chrome.runtime.getManifest().version}`;
+const alreadyRunning = Boolean((window as any)[INSTANCE_KEY]);
+(window as any)[INSTANCE_KEY] = true;
+
+if (!alreadyRunning) {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initScanner);
+  } else {
+    initScanner();
+  }
+  chrome.runtime.onMessage.addListener(onExtensionMessage);
 }
 
 // Listen for sniffed media broadcasts from background webRequest
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+function onExtensionMessage(msg: any, _sender: chrome.runtime.MessageSender, sendResponse: (r?: any) => void): boolean | undefined {
   if (msg.type === 'media_sniffed_for_page' && msg.media) {
     if (msg.media.url && !msg.media.url.endsWith('.ts')) {
       latestSniffedMediaUrl = msg.media.url;
@@ -824,4 +837,5 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     });
     return true;
   }
-});
+  return undefined;
+}

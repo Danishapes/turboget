@@ -1,6 +1,6 @@
 {
   "name": "@turboget/extension",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "TurboGet Chrome Extension (Manifest V3) for Chrome, Edge, Brave, and Opera",
   "scripts": {

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "TurboGet",
   "short_name": "TurboGet",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Acelera tus descargas con TurboGet: captura archivos y vídeos del navegador y los descarga con varias conexiones.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkgXCelwd0ySDfA5HeiwCORvJx/2rfpzqbSvzC9NvbDgRq0PUZQ17RMFJ6kLM2cmvGUrJABTOvR6z30AztiPnE2rDkTGwNF+z3AFKYGKZF7XotNHpYUSUUQTMYX20lty0YcaNaHR2jFbCM71UmXEZLZkljyO9yXjf4bVKLnq5p+K4BuxE4soarEljZoWxCEJ/o7xVmfBJ6rXAIxTZ/osx/KUspOwP2/GLsHbL4Jkp0J8n2nfTijH40qnihRXnz2TXVyYQ3hFYox3vHCBSAkxIs3FKNW7+wGCe2yYCQr5YFZYC8vN9CTCITXlbeZS66DX3RDOhwmE9ev0jjQRoFIsgtwIDAQAB",
   "permissions": [
@@ -14,7 +14,8 @@
     "nativeMessaging",
     "alarms",
     "tabs",
-    "activeTab"
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "<all_urls>"

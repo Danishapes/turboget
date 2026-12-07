@@ -52,7 +52,9 @@ async function readWholeMedia(src: string, onProgress: (pct: number) => void): P
 
   let res = await fetch(src, { credentials: 'include' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const mimeType = (res.headers.get('content-type') || 'video/mp4').split(';')[0];
+  const mimeType = (res.headers.get('content-type') || 'video/mp4').split(';')[0].trim();
+  // Without the site's service worker, WhatsApp's server answers with its HTML page instead.
+  if (!/^(video|audio)\/|octet-stream/i.test(mimeType)) throw new Error(`la página devolvió ${mimeType} en vez de un vídeo`);
 
   if (res.status !== 206) {
     total = Number(res.headers.get('content-length')) || 0;
@@ -111,21 +113,76 @@ export async function grabPageVideo(
   const src = video ? videoSrc(video) : '';
   if (!video || !src) return { success: false, error: 'No hay ningún vídeo reproduciéndose' };
 
-  let blob: Blob;
+  const progress = (pct: number) => onStatus(`Copiando vídeo… ${pct}%`);
+  let blob: Blob | null = null;
+  onStatus('Copiando vídeo…');
   try {
-    onStatus('Copiando vídeo…');
-    blob = await readWholeMedia(src, (pct) => onStatus(`Copiando vídeo… ${pct}%`));
+    blob = await readWholeMedia(src, progress);
   } catch (e) {
-    // A MediaSource blob (video streamed in pieces) cannot be fetched at all.
-    if (src.startsWith('blob:')) return { success: false, error: 'Este vídeo se reproduce por trozos y no se puede copiar' };
-    return { success: false, error: (e as Error)?.message ?? String(e) };
+    logToExtension(`WhatsApp: lectura directa falló (${errText(e)}), probando desde la página`);
+  }
+  if (!blob || blob.size === 0) {
+    try {
+      blob = await readInMainWorld(src, progress);
+    } catch (e) {
+      // A MediaSource blob (video streamed in pieces) cannot be fetched at all.
+      const error = src.startsWith('blob:') ? 'Este vídeo se reproduce por trozos y no se puede copiar' : errText(e);
+      logToExtension(`WhatsApp: no se pudo copiar el vídeo: ${error} (${src.slice(0, 80)})`);
+      return { success: false, error };
+    }
   }
   if (blob.size === 0) return { success: false, error: 'El vídeo llegó vacío' };
 
   try {
     onStatus('Enviando a TurboGet…');
-    return await handOver(blob, pageOnlyFilename(video));
+    const res = await handOver(blob, pageOnlyFilename(video));
+    if (!res.success) logToExtension(`WhatsApp: TurboGet no aceptó el vídeo: ${res.error}`);
+    return res;
   } catch (e) {
-    return { success: false, error: (e as Error)?.message ?? String(e) };
+    logToExtension(`WhatsApp: fallo al enviar a TurboGet: ${errText(e)}`);
+    return { success: false, error: errText(e) };
   }
+}
+
+function errText(e: unknown): string {
+  return (e as Error)?.message ?? String(e);
+}
+
+/** Writes to the extension's diagnostic log (options page), where failures inside the page leave a trace. */
+function logToExtension(text: string): void {
+  try {
+    chrome.runtime.sendMessage({ type: 'tg_log', text }).catch(() => {});
+  } catch {}
+}
+
+/**
+ * Has the background run the read inside the page itself (main world), where requests go through
+ * the site's service worker like its player's; the bytes come back by window.postMessage.
+ */
+function readInMainWorld(src: string, onProgress: (pct: number) => void): Promise<Blob> {
+  const nonce = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return new Promise<Blob>((resolve, reject) => {
+    const timer = setTimeout(() => finish(new Error('la página tardó demasiado en dar el vídeo')), 10 * 60 * 1000);
+    function finish(result: Blob | Error) {
+      clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+      if (result instanceof Blob) resolve(result);
+      else reject(result);
+    }
+    function onMessage(e: MessageEvent) {
+      const data = e.data;
+      if (e.source !== window || !data || data.__turbogetGrab !== nonce) return;
+      if (typeof data.progress === 'number') onProgress(data.progress);
+      if (!data.done) return;
+      // Duck-typed: the Blob was created in the page's world, not in this one.
+      if (data.blob && typeof data.blob.arrayBuffer === 'function') finish(new Blob([data.blob], { type: data.blob.type }));
+      else finish(new Error(data.error || 'la página no devolvió el vídeo'));
+    }
+    window.addEventListener('message', onMessage);
+    chrome.runtime.sendMessage({ type: 'grab_in_main_world', src, nonce }, (res) => {
+      if (chrome.runtime.lastError || !res?.ok) {
+        finish(new Error(res?.error || chrome.runtime.lastError?.message || 'no se pudo leer desde la página'));
+      }
+    });
+  });
 }

@@ -1,5 +1,6 @@
 import { NativeMessagingClient } from './native-client.ts';
 import { tgLog } from './log.ts';
+import { mainWorldGrab } from './main-world-grab.ts';
 
 /** Port name the content script opens to hand over media it read inside the page. */
 export const PAGE_UPLOAD_PORT = 'turboget-page-upload';
@@ -31,6 +32,29 @@ function base64ToBytes(b64: string): ArrayBuffer {
  * Answer: {type:'done', success, error?}.
  */
 export function setupPageUploads(nativeClient: NativeMessagingClient): void {
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    // The content script could not read the media itself: read it as the page does.
+    if (msg?.type === 'grab_in_main_world' && sender.tab?.id !== undefined) {
+      chrome.scripting
+        .executeScript({
+          target: { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] },
+          world: 'MAIN',
+          func: mainWorldGrab,
+          args: [String(msg.src), String(msg.nonce)],
+        })
+        .then(() => sendResponse({ ok: true }))
+        .catch((e) => sendResponse({ ok: false, error: (e as Error)?.message ?? String(e) }));
+      return true;
+    }
+    // Failures inside the page, so they show up in the extension's log.
+    if (msg?.type === 'tg_log' && typeof msg.text === 'string') {
+      tgLog(msg.text);
+      sendResponse({ ok: true });
+      return false;
+    }
+    return false;
+  });
+
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== PAGE_UPLOAD_PORT) return;
 
@@ -55,6 +79,9 @@ export function setupPageUploads(nativeClient: NativeMessagingClient): void {
           return;
         }
         const res = await nativeClient.sendDownload({ url: staged.url, filename, category: 'video' });
+        tgLog(res.success
+          ? `Vídeo de la página enviado a TurboGet: ${filename} (${Math.round(blob.size / 1024)} KB)`
+          : `TurboGet rechazó el vídeo de la página: ${res.error ?? 'sin detalle'}`);
         port.postMessage({ type: 'done', success: res.success, error: res.error });
       }
     });

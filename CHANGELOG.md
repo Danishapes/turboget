@@ -2,6 +2,13 @@
 
 Cambios importantes de TurboGet, del más reciente al más antiguo.
 
+## 2026-12-06 — Extensión 1.0.1: se actualiza sola
+
+### Corregido
+- Después de instalar una versión nueva de TurboGet, Chrome seguía usando la extensión vieja hasta recargarla a mano (y las pestañas abiertas se quedaban con un botón que ya no conectaba con nada). Ahora la extensión vigila su propia versión en disco, se recarga sola cuando el instalador la cambia y vuelve a poner su código en las pestañas abiertas, quitando el botón huérfano.
+- WhatsApp Web: si la extensión no consigue el vídeo con su propia petición (o le llega la página HTML en lugar del vídeo), lo lee desde dentro de la página, por el mismo camino que usa el reproductor de WhatsApp.
+- Los fallos al copiar un vídeo de WhatsApp quedan apuntados en el registro de la extensión (Opciones), y también los envíos que salen bien.
+
 ## 2026-12-05 — Vídeos de WhatsApp Web
 
 ### Corregido
