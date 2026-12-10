@@ -14,6 +14,7 @@ Cambios importantes de TurboGet, del más reciente al más antiguo.
 - Reanudar justo después de pausar espera a que las conexiones viejas se cierren, así no escriben en el archivo nuevo.
 - Mientras TurboGet guarda un archivo grande al terminar, la ventana muestra "Guardando el archivo..." en lugar de quedarse congelada en el 100 %.
 - Extensión 1.0.4: las pestañas abiertas antes de recargar la extensión llenaban la página de errores "Extension context invalidated" al reproducir vídeos. Ahora esos mensajes se descartan sin error.
+- Extensión 1.0.5: tampoco falla el envío de vídeos de WhatsApp desde una pestaña cuya extensión se recargó; avisa de que hay que recargar la página. Las copias 1.0.3 que sigan en pestañas abiertas desde antes pueden dar ese error una última vez hasta que se recarga la pestaña.
 
 ## 2026-12-06 — Extensión 1.0.3: sin peleas entre versiones
 

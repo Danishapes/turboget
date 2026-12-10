@@ -1,4 +1,4 @@
-import { sendToExtension } from './messaging.ts';
+import { extensionAlive, sendToExtension } from './messaging.ts';
 // Media that only the page itself can read. WhatsApp Web decrypts statuses and chat videos inside
 // the tab and plays them from its service worker ("/stream/video?key=..."): that URL means nothing
 // to yt-dlp or to TurboGet. So the content script reads the bytes here and hands them over.
@@ -87,6 +87,7 @@ function blobToBase64(blob: Blob): Promise<string> {
 
 /** Sends the bytes to the background, which uploads them to TurboGet and queues the download. */
 async function handOver(blob: Blob, filename: string): Promise<{ success: boolean; error?: string }> {
+  if (!extensionAlive()) return { success: false, error: 'La extensión se recargó: recarga la página' };
   const port = chrome.runtime.connect({ name: PAGE_UPLOAD_PORT });
   const answer = new Promise<{ success: boolean; error?: string }>((resolve) => {
     port.onMessage.addListener((msg) => {
