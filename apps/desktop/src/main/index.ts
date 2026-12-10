@@ -4,11 +4,12 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { DownloadEngine, DownloadTask, BatchUrlExpander, SiteGrabber, YtDlpAdapter, HttpClient, ftpProbe, setProxy, parseProxyUrl, detectSystemProxy } from '@turboget/engine';
+import { DownloadEngine, DownloadTask, ensureDirSync, BatchUrlExpander, SiteGrabber, YtDlpAdapter, HttpClient, ftpProbe, setProxy, parseProxyUrl, detectSystemProxy } from '@turboget/engine';
 import { registerNativeHost, writeLinuxNativeHost, isLinuxNativeHostRegistered } from '@turboget/native-host';
 import { categoryOf, looksLikeDownloadUrl, sanitizeFilename } from '@turboget/shared';
 import type { AddDownloadRequest, DownloadItem } from '@turboget/shared';
 import { DesktopIpcServer } from './ipc-server.ts';
+import { setupUpdater, installOnQuit } from './updater.ts';
 import { setupProgressWindows, hasProgressWindow, focusProgressWindow, closeProgressWindow, forwardToProgressWindow } from './progress-windows.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -367,7 +368,7 @@ function handleExternalDownload(eng: DownloadEngine, data: any): { success: bool
 function setupEngine(): DownloadEngine {
   const tempDir = path.join(app.getPath('userData'), 'temp_downloads');
   fs.mkdirSync(tempDir, { recursive: true });
-  fs.mkdirSync(settings.saveDirectory, { recursive: true });
+  ensureDirSync(settings.saveDirectory);
 
   const eng = new DownloadEngine({
     defaultSaveDirectory: settings.saveDirectory,
@@ -425,7 +426,7 @@ function setupEngine(): DownloadEngine {
 
 function applySettings(eng: DownloadEngine, next: Partial<AppSettings>) {
   settings = { ...settings, ...next };
-  if (next.saveDirectory) fs.mkdirSync(settings.saveDirectory, { recursive: true });
+  if (next.saveDirectory) ensureDirSync(settings.saveDirectory);
   eng.defaultConnections = settings.defaultConnections;
   eng.maxConcurrentDownloads = Math.max(1, settings.maxConcurrent);
   eng.options.defaultSaveDirectory = settings.saveDirectory;
@@ -720,6 +721,15 @@ if (!gotTheLock) {
       log: writeLog,
     });
     engine = setupEngine();
+    setupUpdater({
+      activeDownloads: () => (engine ? engine.getAllTasks().filter((d) => d.status === 'downloading').length : 0),
+      mainWindow: () => mainWindow,
+      quitForUpdate: () => {
+        isQuitting = true;
+        app.quit();
+      },
+      log: writeLog,
+    });
     setupIpcHandlers(engine);
     setupTray(engine);
     startClipboardMonitor();
@@ -747,6 +757,7 @@ if (!gotTheLock) {
 app.on('before-quit', (event) => {
   if (isQuitting && !engine) return;
   isQuitting = true;
+  installOnQuit(); // an update downloaded earlier is installed as TurboGet closes
   if (clipboardInterval) clearInterval(clipboardInterval);
   if (engine) {
     // Let running downloads checkpoint their progress before the process exits.

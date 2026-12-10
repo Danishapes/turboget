@@ -42,6 +42,7 @@ export const App: React.FC = () => {
   const [props, setProps] = useState<DownloadItem | null>(null);
   const [refresh, setRefresh] = useState<{ id: string; url: string } | null>(null);
   const [about, setAbout] = useState(false);
+  const [appVersion, setAppVersion] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [showCompleteDialog, setShowCompleteDialog] = useState(true);
 
@@ -71,6 +72,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     void reloadAll();
     api.getSettings().then((s) => setShowCompleteDialog(s.showCompleteDialog));
+    api.getAppVersion().then(setAppVersion);
 
     // Progress arrives every 250 ms per task: coalesce into one render per tick.
     const flush = setInterval(() => {
@@ -143,8 +145,16 @@ export const App: React.FC = () => {
   // ---- actions ---------------------------------------------------------
 
   const handleAdd = async (req: AddDownloadRequest, startNow: boolean) => {
+    let item: DownloadItem;
+    try {
+      item = await api.addDownload(req);
+    } catch (e) {
+      // Keep the dialog open (another folder can be chosen) and say why instead of losing the download.
+      const why = String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+      setNotice(`No se pudo añadir la descarga en esa carpeta: ${why}`);
+      return;
+    }
     closeDraft();
-    const item = await api.addDownload(req);
     upsert(item);
     setSelectedIds(new Set([item.id]));
     if (startNow) void api.openProgressWindow(item.id);
@@ -171,6 +181,18 @@ export const App: React.FC = () => {
       });
       upsert(item);
     }
+  };
+
+  const checkAppUpdate = async () => {
+    setNotice('Buscando una versión nueva de TurboGet...');
+    const res = await api.checkForUpdates();
+    if (res.status === 'latest') setNotice(`TurboGet ya está al día (versión ${res.version}).`);
+    else if (res.status === 'ready') setNotice(null); // TurboGet asks whether to install it now
+    else if (res.status === 'available') {
+      setNotice(`Hay una versión nueva (${res.version}). Se abrirá la página de descarga.`);
+      void api.openExternal(res.url);
+    } else if (res.status === 'busy') setNotice(`Ya se está descargando la actualización${res.version ? ` (versión ${res.version})` : ''}. Te avisará al terminar.`);
+    else setNotice(res.error);
   };
 
   const checkYtDlp = async () => {
@@ -319,6 +341,7 @@ export const App: React.FC = () => {
     {
       label: 'Ayuda',
       entries: [
+        { label: 'Buscar actualizaciones de TurboGet', onClick: () => void checkAppUpdate() },
         { label: 'Actualizar el módulo de vídeo (yt-dlp)', onClick: () => void checkYtDlp() },
         { separator: true },
         { label: 'Acerca de TurboGet', onClick: () => setAbout(true) },
@@ -482,7 +505,7 @@ export const App: React.FC = () => {
 
       {about && (
         <Dialog title="Acerca de TurboGet" width={380} onClose={() => setAbout(false)} footer={<button className="btn" onClick={() => setAbout(false)}>Cerrar</button>}>
-          <p style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>TurboGet 1.0</p>
+          <p style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>TurboGet {appVersion}</p>
           <p>Gestor de descargas con aceleración multiconexión, reanudación, colas y programador.</p>
         </Dialog>
       )}

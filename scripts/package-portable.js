@@ -11,6 +11,8 @@ const electronDist = path.join(rootDir, 'node_modules', 'electron', 'dist');
 const desktopDir = path.join(rootDir, 'apps', 'desktop');
 const releaseDir = path.join(rootDir, 'release', 'win-unpacked');
 const appDir = path.join(releaseDir, 'resources', 'app');
+// The app version lives in apps/desktop/package.json; the updater compares it with GitHub releases.
+const appVersion = JSON.parse(fs.readFileSync(path.join(desktopDir, 'package.json'), 'utf-8')).version;
 
 console.log('⚡ TurboGet Packager: Creating standalone Windows distribution...');
 
@@ -51,7 +53,7 @@ if (fs.existsSync(assetsDir)) {
 // 7. Write runtime package.json in appDir
 const runtimePackage = {
   name: 'turboget',
-  version: '1.0.0',
+  version: appVersion,
   main: './dist/main/index.mjs',
 };
 fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify(runtimePackage, null, 2), 'utf-8');
@@ -156,8 +158,8 @@ try {
       '--set-version-string', 'ProductName', 'TurboGet',
       '--set-version-string', 'FileDescription', 'TurboGet Download Manager',
       '--set-version-string', 'CompanyName', 'TurboGet',
-      '--set-file-version', '1.0.0',
-      '--set-product-version', '1.0.0',
+      '--set-file-version', appVersion,
+      '--set-product-version', appVersion,
     ]);
     console.log('✔ Executable icon and metadata applied');
   } else {

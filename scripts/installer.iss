@@ -2,9 +2,12 @@
 ; Inno Setup 6 Script
 
 #define MyAppName "TurboGet"
-#define MyAppVersion "1.0.0"
+; The version comes from apps/desktop/package.json (scripts/build-installer.mjs passes /DMyAppVersion=...)
+#ifndef MyAppVersion
+  #define MyAppVersion "0.0.0"
+#endif
 #define MyAppPublisher "Danishapes"
-#define MyAppURL "https://github.com/turboget/turboget"
+#define MyAppURL "https://github.com/Danishapes/turboget"
 #define MyAppExeName "TurboGet.exe"
 
 [Setup]
@@ -20,7 +23,7 @@ DefaultDirName={autopf}\{#MyAppName}
 DisableProgramGroupPage=yes
 DefaultGroupName={#MyAppName}
 OutputDir=..\release\installer
-OutputBaseFilename=TurboGet_Installer_v1.0.0
+OutputBaseFilename=TurboGet_Installer_v{#MyAppVersion}
 Compression=lzma2/ultra64
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
@@ -30,7 +33,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 WizardStyle=modern
 SetupIconFile=..\apps\desktop\assets\icon.ico
 CloseApplications=force
-VersionInfoVersion=1.0.0
+VersionInfoVersion={#MyAppVersion}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} Download Manager
 DisableWelcomePage=no
@@ -68,6 +71,8 @@ Root: HKCU; Subkey: "Software\Opera Software\Opera Stable\NativeMessagingHosts\c
 [Run]
 ; Auto-register extension and run TurboGet on finish
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; Automatic update (silent install launched by TurboGet itself with /RELAUNCH=1): reopen TurboGet
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WantRelaunch
 
 
 [UninstallRun]
@@ -75,6 +80,12 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#MyAppExeName}"; Flags: runhidden; RunOnceId: "KillTurboGet"
 
 [Code]
+// The in-app updater passes /RELAUNCH=1 so TurboGet opens again after a silent update.
+function WantRelaunch(): Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
 // Close a running TurboGet (it hides in the tray) before files are replaced,
 // otherwise an update could keep running the old version.
 // Older extension builds keep a native-host TurboGet.exe alive and the browser

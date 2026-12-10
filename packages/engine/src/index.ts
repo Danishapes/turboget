@@ -21,3 +21,4 @@ export * from './engine.ts';
 
 export * from './net-support.ts';
 export * from './ftp-client.ts';
+export * from './fs-utils.ts';

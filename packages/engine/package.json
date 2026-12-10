@@ -13,7 +13,7 @@
     }
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test test/engine.test.ts test/queue-scheduler.test.ts test/streaming.test.ts test/grabber-batch.test.ts test/robustness.test.ts test/network.test.ts test/media-compat.test.ts test/stop-responsiveness.test.ts"
+    "test": "node --experimental-strip-types --test test/engine.test.ts test/queue-scheduler.test.ts test/streaming.test.ts test/grabber-batch.test.ts test/robustness.test.ts test/network.test.ts test/media-compat.test.ts test/stop-responsiveness.test.ts test/fs-utils.test.ts"
   },
   "dependencies": {
     "@turboget/shared": "^1.0.0"

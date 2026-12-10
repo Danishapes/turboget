@@ -2,6 +2,16 @@
 
 Cambios importantes de TurboGet, del más reciente al más antiguo.
 
+## 2026-12-09 — TurboGet 1.1.0: actualizaciones automáticas
+
+### Nuevo
+- TurboGet se actualiza solo desde las Releases de GitHub. Cada pocas horas mira si hay una versión nueva, la descarga en segundo plano, comprueba su SHA-256 y la instala en la misma carpeta. Después se vuelve a abrir. Nunca corta descargas: espera a que no haya ninguna en curso y a que la ventana principal esté minimizada o en la bandeja, o instala al cerrar TurboGet.
+- **Ayuda → Buscar actualizaciones de TurboGet** para buscarla a mano, y "Acerca de" muestra la versión real.
+- La versión sale de un solo sitio (`apps/desktop/package.json`) y `npm run publish:release` publica el instalador con su `.sha256` y las notas del CHANGELOG.
+
+### Corregido
+- Elegir otra carpeta en "Información de la descarga" (por ejemplo la raíz de un disco, `E:`) cerraba el cuadro y la descarga no se añadía. En Windows, crear carpetas "recursivamente" falla con EPERM en la raíz de una unidad aunque exista; ahora solo se crean las carpetas que faltan. Y si algo falla al añadir una descarga, el cuadro sigue abierto y dice por qué, en vez de perderla.
+
 ## 2026-12-09 — Ventanas de progreso independientes y Pausar/Eliminar que siempre responden
 
 ### Cambiado

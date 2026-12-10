@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { ensureDir } from './fs-utils.ts';
 
 export interface DiskWriterOptions {
   finalPath: string;
@@ -49,7 +50,7 @@ export class DiskWriter {
     if (this.isOpen && this.fd !== null) return;
 
     const dir = path.dirname(this.options.tempPath);
-    await fs.promises.mkdir(dir, { recursive: true });
+    await ensureDir(dir);
 
     // Open in 'r+' if exists to resume, otherwise 'w+' to create
     let flags = 'w+';
@@ -164,7 +165,7 @@ export class DiskWriter {
     }
 
     const finalDir = path.dirname(this.options.finalPath);
-    await fs.promises.mkdir(finalDir, { recursive: true });
+    await ensureDir(finalDir);
 
     // Atomic move temp file to final destination
     if (fs.existsSync(this.options.finalPath)) {

@@ -1,6 +1,6 @@
 {
   "name": "@turboget/desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "TurboGet Desktop Application (Electron + React 18 + TypeScript)",
   "author": "Danishapes",

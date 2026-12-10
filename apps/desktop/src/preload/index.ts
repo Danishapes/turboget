@@ -91,6 +91,15 @@ export interface TurboGetAPI {
   openProgressWindow: (id: string) => Promise<void>;
   /** From inside a progress window: resize it to its content. */
   fitProgressWindow: (height: number) => Promise<void>;
+  getAppVersion: () => Promise<string>;
+  /** Looks for a newer TurboGet on GitHub; if one is downloaded, the main process asks to install it. */
+  checkForUpdates: () => Promise<
+    | { status: 'latest'; version: string }
+    | { status: 'ready'; version: string }
+    | { status: 'available'; version: string; url: string }
+    | { status: 'busy'; version?: string }
+    | { status: 'error'; error: string }
+  >;
 }
 
 function subscribe<T>(channel: string, callback: (data: T) => void): () => void {
@@ -156,6 +165,8 @@ const api: TurboGetAPI = {
   rendererReady: () => invoke('turboget:renderer-ready'),
   openProgressWindow: (id) => invoke('turboget:open-progress-window', id),
   fitProgressWindow: (height) => invoke('turboget:fit-progress-window', height),
+  getAppVersion: () => invoke('turboget:get-app-version'),
+  checkForUpdates: () => invoke('turboget:check-updates'),
 };
 
 contextBridge.exposeInMainWorld('turboGetAPI', api);

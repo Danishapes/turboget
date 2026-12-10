@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import type { DownloadItem, AddDownloadRequest, DownloadQueue } from '@turboget/shared';
 import { DownloadTask } from './download-task.ts';
+import { ensureDirSync } from './fs-utils.ts';
 import type { DownloadTaskOptions } from './download-task.ts';
 import { RateLimiter } from './rate-limiter.ts';
 import { QueueManager } from './queue-manager.ts';
@@ -225,7 +226,7 @@ export class DownloadEngine extends EventEmitter {
     if (request.userAgent && !hasHeader('user-agent')) mergedHeaders['User-Agent'] = request.userAgent;
 
     const saveDirectory = request.savePath ?? this.options.defaultSaveDirectory;
-    fs.mkdirSync(saveDirectory, { recursive: true });
+    ensureDirSync(saveDirectory);
 
     const taskOptions: DownloadTaskOptions = {
       id: request.id,

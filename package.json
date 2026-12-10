@@ -9,9 +9,10 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "npm run test:engine && npm run test:host",
+    "test": "npm run test:engine && npm run test:host && npm run test:desktop",
     "test:engine": "npm run --workspace=packages/engine test",
     "test:host": "npm run --workspace=packages/native-host test",
+    "test:desktop": "node --experimental-strip-types --test apps/desktop/test/update-core.test.ts",
     "dev:desktop": "npm run --workspace=apps/desktop dev",
     "dev:extension": "npm run --workspace=apps/extension dev",
     "build": "npm run --workspace=packages/native-host build && npm run --workspaces --if-present build",
@@ -20,7 +21,8 @@
     "build:host": "npm run --workspace=packages/native-host build",
     "package:desktop": "npm run --workspace=apps/desktop package:exe",
     "package:portable": "npm run build && node scripts/package-portable.js",
-    "build:installer": "npm run package:portable && node_modules\\innosetup-compiler\\bin\\ISCC.exe scripts/installer.iss",
+    "build:installer": "npm run package:portable && node scripts/build-installer.mjs",
+    "publish:release": "node scripts/publish-release.mjs",
     "package:linux": "node scripts/package-linux.mjs",
     "build:installer:linux": "npm run build && node scripts/package-linux.mjs",
     "register:native-host": "node --experimental-strip-types packages/native-host/src/register.ts"

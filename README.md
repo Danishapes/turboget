@@ -185,7 +185,7 @@ turboget/
 
 **Requisitos:** Windows 10 u 11 de 64 bits.
 
-1. Descarga `TurboGet_Installer_v1.0.0.exe` desde la página de [**Releases**](https://github.com/Danishapes/turboget/releases) y ejecútalo. Se instala solo para tu usuario, sin permisos de administrador. Trae yt-dlp y FFmpeg incluidos.
+1. Descarga el `TurboGet_Installer_vX.Y.Z.exe` más reciente desde la página de [**Releases**](https://github.com/Danishapes/turboget/releases) y ejecútalo. Se instala solo para tu usuario, sin permisos de administrador. Trae yt-dlp y FFmpeg incluidos.
 2. Abre TurboGet y pulsa **Navegador** en la barra de herramientas.
 3. Pulsa **Registrar host**: así el navegador puede hablar con la app.
 4. Instala la extensión:
@@ -194,7 +194,11 @@ turboget/
    3. Pulsa **Cargar descomprimida** y elige la carpeta `extension` dentro de la carpeta de instalación de TurboGet (el diálogo **Navegador** tiene un botón que la abre).
 5. Listo. Las descargas del navegador pasarán por TurboGet y verás el botón de descarga sobre los vídeos.
 
-> Para actualizar, ejecuta el instalador nuevo encima: cierra TurboGet solo y conserva tus descargas y ajustes. Después recarga la extensión en `chrome://extensions`.
+### Actualizaciones automáticas
+
+Desde la versión 1.1.0, TurboGet se actualiza solo. Cada pocas horas mira si hay una versión nueva en [Releases](https://github.com/Danishapes/turboget/releases), la descarga en segundo plano y comprueba su SHA-256 antes de usarla. Luego la instala en la misma carpeta sin preguntar nada y se vuelve a abrir. Nunca corta una descarga: espera a que no haya ninguna en curso y a que la ventana principal esté minimizada o en la bandeja, o la instala al cerrar TurboGet. La extensión del navegador se recarga sola con la versión nueva.
+
+También se puede buscar a mano en **Ayuda → Buscar actualizaciones de TurboGet**. Si tienes una versión anterior a la 1.1.0, instala la nueva encima una vez: conserva tus descargas y ajustes, y a partir de ahí las siguientes llegan solas.
 
 ---
 
@@ -232,17 +236,28 @@ Para desinstalar: `~/.local/share/turboget/uninstall.sh` (añade `--purge` para 
 ```bash
 npm ci                    # instala las dependencias de todos los paquetes
 npm run build             # compila motor, host nativo, app y extensión
-npm test                  # ejecuta las 42 pruebas
+npm test                  # ejecuta las 53 pruebas
 npm --workspace=apps/desktop start   # abre la app de escritorio
 ```
 
 Para el instalador de Windows (`npm run build:installer`), copia antes `yt-dlp.exe` y `ffmpeg.exe` en una carpeta `tools/` en la raíz. No están en el repositorio porque FFmpeg pasa del límite de 100 MB de GitHub.
 
+### Publicar una versión (llega sola a todos)
+
+```bash
+# 1. sube "version" en apps/desktop/package.json (p. ej. 1.1.0 -> 1.2.0) y haz commit
+npm run build:installer               # TurboGet_Installer_v1.2.0.exe + su .sha256
+npm run publish:release -- --dry-run  # muestra qué se publicaría
+npm run publish:release               # crea la release en GitHub con las notas del CHANGELOG
+```
+
+La versión solo sale de un sitio (`apps/desktop/package.json`): el ejecutable, el instalador y el actualizador la leen de ahí. La release se crea como borrador y se hace pública cuando el instalador y su `.sha256` ya están subidos, así nadie recibe una versión a medias.
+
 ---
 
 ## 🧪 Pruebas automatizadas
 
-42 pruebas con el test runner nativo de Node, contra un **servidor HTTP simulado** que puede cortar conexiones, redirigir, pedir autenticación o no aceptar `Range`.
+53 pruebas con el test runner nativo de Node, contra un **servidor HTTP simulado** que puede cortar conexiones, redirigir, pedir autenticación o no aceptar `Range`.
 
 | Archivo | Pruebas | Qué comprueba |
 |---|---|---|
@@ -252,6 +267,9 @@ Para el instalador de Windows (`npm run build:installer`), copia antes `yt-dlp.e
 | `network.test.ts` | 5 | FTP con login e integridad, contraseña FTP incorrecta, autenticación Digest con varias conexiones, proxy HTTP con credenciales |
 | `grabber-batch.test.ts` | 3 | Patrones de lote, rastreo de webs, cambio a servidores espejo |
 | `robustness.test.ts` | 3 | Conexiones cortadas sin corromper el archivo, reanudación tras reiniciar la app, error 404 sin reintentos infinitos |
+| `stop-responsiveness.test.ts` | 3 | Pausar responde al instante aunque una escritura al disco se atasque, una descarga eliminada no vuelve a la lista, reanudar justo tras pausar deja el archivo intacto |
+| `fs-utils.test.ts` | 2 | Elegir la raíz de una unidad (p. ej. `E:`) como destino no falla; se crean todas las carpetas que faltan |
+| `update-core.test.ts` | 5 | Comparación de versiones, elección del instalador de la release, descarga verificada por SHA-256 y descarte de una descarga manipulada |
 | `media-compat.test.ts` | 2 | Conversión del audio Opus a AAC para que los reproductores de Windows tengan sonido |
 | `native-host.test.ts` | 3 | Protocolo de 4 bytes de Native Messaging, token y validación de origen del puente HTTP |
 | `e2e-pipe.test.ts` | 2 | Paso de descargas por el named pipe hasta el motor, de punta a punta |
