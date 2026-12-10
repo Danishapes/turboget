@@ -1,3 +1,4 @@
+import { sendToExtension } from './messaging.ts';
 // Media that only the page itself can read. WhatsApp Web decrypts statuses and chat videos inside
 // the tab and plays them from its service worker ("/stream/video?key=..."): that URL means nothing
 // to yt-dlp or to TurboGet. So the content script reads the bytes here and hands them over.
@@ -150,9 +151,7 @@ function errText(e: unknown): string {
 
 /** Writes to the extension's diagnostic log (options page), where failures inside the page leave a trace. */
 function logToExtension(text: string): void {
-  try {
-    chrome.runtime.sendMessage({ type: 'tg_log', text }).catch(() => {});
-  } catch {}
+  sendToExtension({ type: 'tg_log', text });
 }
 
 /**
@@ -179,9 +178,9 @@ function readInMainWorld(src: string, onProgress: (pct: number) => void): Promis
       else finish(new Error(data.error || 'la página no devolvió el vídeo'));
     }
     window.addEventListener('message', onMessage);
-    chrome.runtime.sendMessage({ type: 'grab_in_main_world', src, nonce }, (res) => {
-      if (chrome.runtime.lastError || !res?.ok) {
-        finish(new Error(res?.error || chrome.runtime.lastError?.message || 'no se pudo leer desde la página'));
+    sendToExtension({ type: 'grab_in_main_world', src, nonce }, (res, error) => {
+      if (error || !res?.ok) {
+        finish(new Error(res?.error || error || 'no se pudo leer desde la página'));
       }
     });
   });

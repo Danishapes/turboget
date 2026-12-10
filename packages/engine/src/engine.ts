@@ -203,6 +203,7 @@ export class DownloadEngine extends EventEmitter {
       this.processQueue();
     });
     task.on('status_changed', (status) => {
+      if (this.tasks.get(task.id) !== task) return; // deleted: do not bring it back to the list
       this.emit('task_status_changed', { id: task.id, status, item: this.describe(task) });
       this.persist();
     });
@@ -419,12 +420,13 @@ export class DownloadEngine extends EventEmitter {
     const task = this.tasks.get(id);
     if (!task) return;
     this.autoStart.delete(id);
-    await task.cancel(deleteTemp);
-    task.removeAllListeners();
+    // Gone from the list right away, even if its connections take a moment to close.
     this.tasks.delete(id);
     this.saveDirs.delete(id);
     this.queueManager.removeTaskFromAllQueues(id);
     this.persist();
+    await task.cancel(deleteTemp);
+    task.removeAllListeners();
     this.processQueue();
   }
 

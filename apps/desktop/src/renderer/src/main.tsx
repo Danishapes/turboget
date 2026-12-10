@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
+import { ProgressWindow } from './components/progress/ProgressWindow';
 import './styles/index.css';
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error: Error | null }> {
@@ -35,12 +36,16 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
   }
 }
 
+// The same page also serves each download's own progress window ("#progress=<id>").
+const progressMatch = /^#progress=(.+)$/.exec(window.location.hash);
+const progressId = progressMatch ? decodeURIComponent(progressMatch[1]) : null;
+
 const rootElement = document.getElementById('root');
 if (rootElement) {
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>
       <ErrorBoundary>
-        <App />
+        {progressId ? <ProgressWindow id={progressId} /> : <App />}
       </ErrorBoundary>
     </React.StrictMode>
   );

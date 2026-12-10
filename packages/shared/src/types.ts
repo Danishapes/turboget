@@ -48,6 +48,8 @@ export interface DownloadItem {
   retryCount: number;
   errorMessage?: string;
   isStreaming: boolean;
+  /** The data is complete and the file is being flushed and moved into place (cannot be paused). */
+  finishing?: boolean;
   streamType?: StreamType;
   createdAt: number;
   updatedAt: number;

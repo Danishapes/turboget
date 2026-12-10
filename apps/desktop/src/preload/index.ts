@@ -75,8 +75,11 @@ export interface TurboGetAPI {
   /** Updates the bundled yt-dlp now. */
   updateYtDlp: () => Promise<{ updated: boolean; version: string } | null>;
   onTaskAdded: (callback: (item: DownloadItem) => void) => () => void;
+  /** A download was deleted (from any window). */
+  onTaskRemoved: (callback: (id: string) => void) => () => void;
   onProgress: (callback: (item: DownloadItem) => void) => () => void;
-  onCompleted: (callback: (data: { id: string; savePath: string; item: DownloadItem }) => void) => () => void;
+  /** inWindow: the download has its own progress window, which shows the result. */
+  onCompleted: (callback: (data: { id: string; savePath: string; item: DownloadItem; inWindow?: boolean }) => void) => () => void;
   onError: (callback: (data: { id: string; error: string }) => void) => () => void;
   onStatusChanged: (callback: (data: { id: string; status: DownloadStatus; item: DownloadItem }) => void) => () => void;
   onClipboardUrlDetected: (callback: (url: string) => void) => () => void;
@@ -84,6 +87,10 @@ export interface TurboGetAPI {
   onTriggerNewDownload: (callback: () => void) => () => void;
   onSpeedLimitChanged: (callback: (bps: number) => void) => () => void;
   rendererReady: () => Promise<void>;
+  /** Opens (or brings forward) the separate progress window of a download. */
+  openProgressWindow: (id: string) => Promise<void>;
+  /** From inside a progress window: resize it to its content. */
+  fitProgressWindow: (height: number) => Promise<void>;
 }
 
 function subscribe<T>(channel: string, callback: (data: T) => void): () => void {
@@ -137,6 +144,7 @@ const api: TurboGetAPI = {
   getPlaylist: (url) => invoke('turboget:get-playlist', url),
   updateYtDlp: () => invoke('turboget:update-ytdlp'),
   onTaskAdded: (cb) => subscribe('turboget:task-added', cb),
+  onTaskRemoved: (cb) => subscribe('turboget:task-removed', cb),
   onProgress: (cb) => subscribe('turboget:progress', cb),
   onCompleted: (cb) => subscribe('turboget:completed', cb),
   onError: (cb) => subscribe('turboget:error', cb),
@@ -146,6 +154,8 @@ const api: TurboGetAPI = {
   onTriggerNewDownload: (cb) => subscribe('turboget:trigger-new-download', () => cb()),
   onSpeedLimitChanged: (cb) => subscribe('turboget:speed-limit-changed', cb),
   rendererReady: () => invoke('turboget:renderer-ready'),
+  openProgressWindow: (id) => invoke('turboget:open-progress-window', id),
+  fitProgressWindow: (height) => invoke('turboget:fit-progress-window', height),
 };
 
 contextBridge.exposeInMainWorld('turboGetAPI', api);

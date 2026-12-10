@@ -9,6 +9,7 @@ import { registerNativeHost, writeLinuxNativeHost, isLinuxNativeHostRegistered }
 import { categoryOf, looksLikeDownloadUrl, sanitizeFilename } from '@turboget/shared';
 import type { AddDownloadRequest, DownloadItem } from '@turboget/shared';
 import { DesktopIpcServer } from './ipc-server.ts';
+import { setupProgressWindows, hasProgressWindow, focusProgressWindow, closeProgressWindow, forwardToProgressWindow } from './progress-windows.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -378,17 +379,25 @@ function setupEngine(): DownloadEngine {
   });
 
   eng.on('task_added', (item: DownloadItem) => send('turboget:task-added', item));
-  eng.on('task_progress', (item: DownloadItem) => send('turboget:progress', item));
-  eng.on('task_status_changed', (data: { id: string; status: string; item: DownloadItem }) =>
-    send('turboget:status-changed', data)
-  );
+  eng.on('task_progress', (item: DownloadItem) => {
+    send('turboget:progress', item);
+    forwardToProgressWindow('turboget:progress', item.id, item);
+  });
+  eng.on('task_status_changed', (data: { id: string; status: string; item: DownloadItem }) => {
+    send('turboget:status-changed', data);
+    forwardToProgressWindow('turboget:status-changed', data.id, data);
+  });
 
   eng.on('task_completed', (data: { id: string; savePath: string; item: DownloadItem }) => {
-    send('turboget:completed', data);
+    // A download with its own progress window shows the result there, not in the main window.
+    const inWindow = hasProgressWindow(data.id);
+    send('turboget:completed', { ...data, inWindow });
+    forwardToProgressWindow('turboget:completed', data.id, { ...data, inWindow });
     const hidden = !mainWindow || !mainWindow.isVisible() || mainWindow.isMinimized() || !mainWindow.isFocused();
     if (hidden && Notification.isSupported()) {
       const n = new Notification({ title: 'Descarga completada', body: path.basename(data.savePath) });
       n.on('click', () => {
+        if (focusProgressWindow(data.id)) return;
         if (settings.showCompleteDialog) showWindow();
         else shell.showItemInFolder(data.savePath);
       });
@@ -518,7 +527,10 @@ function setupIpcHandlers(eng: DownloadEngine) {
     const task = eng.getTask(id);
     const finalPath = task?.savePath;
     const wasCompleted = task?.status === 'completed';
-    await eng.cancelDownload(id, true);
+    closeProgressWindow(id);
+    const removed = eng.cancelDownload(id, true); // leaves the list at once, then closes connections
+    send('turboget:task-removed', id);
+    await removed;
     if (deleteFile && wasCompleted && finalPath) {
       await shell.trashItem(finalPath).catch(() => fs.promises.unlink(finalPath).catch(() => {}));
     }
@@ -699,6 +711,14 @@ if (!gotTheLock) {
     }
     Menu.setApplicationMenu(null);
     mainWindow = createWindow();
+    const icon = iconPath();
+    setupProgressWindows({
+      preloadPath: path.join(__dirname, '../preload/index.cjs'),
+      htmlPath: path.join(__dirname, '../renderer/index.html'),
+      devServerUrl: process.env.VITE_DEV_SERVER_URL,
+      iconPath: icon,
+      log: writeLog,
+    });
     engine = setupEngine();
     setupIpcHandlers(engine);
     setupTray(engine);

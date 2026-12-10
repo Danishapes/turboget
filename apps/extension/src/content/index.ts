@@ -2,6 +2,7 @@
 // Supports top windows, nested iframes (embedded players) and media sniffing
 
 import { grabPageVideo, isPageOnlySite } from './page-grab.ts';
+import { extensionAlive, sendToExtension } from './messaging.ts';
 
 const PANEL_ID = 'turboget-overlay-panel';
 const EXT_VERSION = chrome.runtime.getManifest().version;
@@ -11,13 +12,11 @@ let cachedTopTitle = '';
 
 // Query top-level tab title if inside an iframe
 if (window.self !== window.top) {
-  try {
-    chrome.runtime.sendMessage({ type: 'get_tab_title' }, (res) => {
-      if (res && res.title) {
-        cachedTopTitle = res.title;
-      }
-    });
-  } catch {}
+  sendToExtension({ type: 'get_tab_title' }, (res) => {
+    if (res && res.title) {
+      cachedTopTitle = res.title;
+    }
+  });
 }
 
 /** Tab titles carry an unread counter like "(66) Title - YouTube"; drop it and the site suffix. */
@@ -609,7 +608,7 @@ function injectVideoBar(customMediaUrl?: string): void {
       if (!permalink && (!mediaUrl || mediaUrl.startsWith('blob:') || mediaUrl === window.location.href)) {
         try {
           const bgRes = await new Promise<any>((res) => {
-            chrome.runtime.sendMessage({ type: 'get_sniffed_media' }, res);
+            sendToExtension({ type: 'get_sniffed_media' }, res);
           });
           const streamItem = bgRes?.media?.find((m: any) => m.url?.includes('.m3u8') || m.url?.includes('.mpd') || m.isStream || m.url?.includes('.mp4'));
           if (streamItem?.url) {
@@ -635,7 +634,7 @@ function injectVideoBar(customMediaUrl?: string): void {
         <span>¡${item.resBadge} enviado a TurboGet!</span>
       `;
 
-      chrome.runtime.sendMessage({
+      sendToExtension({
         type: 'add_download_from_content',
         payload: {
           url: mediaUrl,
@@ -725,7 +724,7 @@ function scanFrameVideos(): void {
     const reportMedia = () => {
       const src = video.src || video.querySelector('source')?.src;
       if (src && !src.startsWith('data:')) {
-        chrome.runtime.sendMessage({
+        sendToExtension({
           type: 'report_iframe_media',
           payload: {
             url: platformPermalink(video) || (src.startsWith('blob:') ? window.location.href : src),
@@ -734,7 +733,7 @@ function scanFrameVideos(): void {
             isStream: src.includes('.m3u8'),
             sizeFormatted: 'Video Stream',
           },
-        }).catch(() => {});
+        });
       }
     };
 
@@ -775,11 +774,7 @@ let retired = false;
  */
 function retireIfOrphaned(): boolean {
   if (retired) return true;
-  let alive = false;
-  try {
-    alive = Boolean(chrome.runtime?.id);
-  } catch {}
-  if (alive) return false;
+  if (extensionAlive()) return false;
 
   retired = true;
   scanObserver?.disconnect();

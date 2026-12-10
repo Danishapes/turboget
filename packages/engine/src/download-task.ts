@@ -105,6 +105,10 @@ export class DownloadTask extends EventEmitter {
   private isShuttingDown = false;
   private ytDlpInstance: YtDlpAdapter | null = null;
   private runPromise: Promise<void> | null = null;
+  /** Connections of a paused/canceled run still closing; a new run waits for it. Never rejects. */
+  private stopping: Promise<void> | null = null;
+  /** Downloaded data is being moved into place: too late to pause. */
+  private finishing = false;
   private fatalError: Error | null = null;
   private nameResolved = false;
 
@@ -239,11 +243,17 @@ export class DownloadTask extends EventEmitter {
     this.status = 'downloading';
     this.errorMessage = undefined;
     this.retryCount = 0;
-    this.fatalError = null;
     this.lastTryAt = Date.now();
+    this.emit('status_changed', this.status);
+
+    // The previous run's connections must be gone before new ones write to the file.
+    if (this.stopping) await this.stopping;
+    if (this.status !== 'downloading') return; // paused or canceled while waiting
+    this.stopping = null;
+    this.fatalError = null;
+    this.finishing = false;
     this.isShuttingDown = false;
     this.abortController = new AbortController();
-    this.emit('status_changed', this.status);
 
     const run = (async () => {
       try {
@@ -267,7 +277,7 @@ export class DownloadTask extends EventEmitter {
 
   /** Pauses gracefully, preserving segment positions for resume. */
   async pause(): Promise<void> {
-    if (this.status !== 'downloading') return;
+    if (this.status !== 'downloading' || this.finishing) return;
     this.isShuttingDown = true;
     this.status = 'paused';
     this.speedBps = 0;
@@ -275,35 +285,58 @@ export class DownloadTask extends EventEmitter {
     this.abortController?.abort();
     this.ytDlpInstance?.cancel();
     this.stopProgressTracking();
-
-    // Wait for in-flight workers so no chunk is written to a closed file.
-    await this.runPromise?.catch(() => {});
-
-    await this.persistAndRelease();
+    // Report it now: a connection stuck in a slow write must not leave the buttons frozen.
     this.emit('status_changed', this.status);
+
+    // Workers finish before the file is closed, so no chunk is written to a closed file.
+    this.afterStop(() => this.persistAndRelease());
+    await this.waitStopped();
   }
 
   /** Cancels the download and cleans up temporary files. */
   async cancel(deleteTemp = true): Promise<void> {
-    const wasRunning = this.status === 'downloading';
     this.isShuttingDown = true;
     this.status = 'canceled';
     this.abortController?.abort();
     this.ytDlpInstance?.cancel();
     this.stopProgressTracking();
-
-    if (wasRunning) await this.runPromise?.catch(() => {});
-    if (this.diskWriter) {
-      await this.diskWriter.close();
-      this.diskWriter = null;
-    }
-
-    if (deleteTemp) {
-      await fs.promises.unlink(this.tempPath).catch(() => {});
-      await fs.promises.unlink(`${this.tempPath}.meta`).catch(() => {});
-    }
-
     this.emit('status_changed', this.status);
+
+    this.afterStop(async () => {
+      if (this.diskWriter) {
+        await this.diskWriter.close();
+        this.diskWriter = null;
+      }
+      if (deleteTemp) {
+        await fs.promises.unlink(this.tempPath).catch(() => {});
+        await fs.promises.unlink(`${this.tempPath}.meta`).catch(() => {});
+      }
+    });
+    await this.waitStopped();
+  }
+
+  /** Runs cleanup once the current run (and any earlier cleanup) has settled. */
+  private afterStop(cleanup: () => Promise<void>): void {
+    const previous = this.stopping;
+    const run = this.runPromise;
+    this.stopping = (async () => {
+      await previous;
+      await run?.catch(() => {});
+      await cleanup();
+    })().catch(() => {});
+  }
+
+  /** Waits for the cleanup, but never longer than a few seconds: callers (UI, quit) move on. */
+  private async waitStopped(maxMs = 5000): Promise<void> {
+    if (!this.stopping) return;
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      this.stopping,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, maxMs);
+      }),
+    ]);
+    clearTimeout(timer);
   }
 
   /** Puts a stopped task back in the waiting line. */
@@ -323,6 +356,7 @@ export class DownloadTask extends EventEmitter {
 
   /** Discards all transferred data (and a finished file) so the next start begins at byte 0. */
   async reset(): Promise<void> {
+    if (this.stopping) await this.stopping; // old connections must not write into the fresh file
     if (this.diskWriter) {
       await this.diskWriter.close();
       this.diskWriter = null;
@@ -555,7 +589,17 @@ export class DownloadTask extends EventEmitter {
     }
 
     this.stopProgressTracking();
-    await this.diskWriter!.finalize(this.totalBytes > 0 ? this.totalBytes : undefined);
+    // Flushing and moving a multi-GB file takes a while: show it instead of a frozen 100%.
+    this.finishing = true;
+    this.speedBps = 0;
+    this.etaSeconds = 0;
+    this.downloadedBytes = this.segmenter.getDownloadedBytes();
+    this.emit('progress', this.toJSON());
+    try {
+      await this.diskWriter!.finalize(this.totalBytes > 0 ? this.totalBytes : undefined);
+    } finally {
+      this.finishing = false;
+    }
     this.diskWriter = null;
 
     if (this.options.hashExpected && this.options.hashAlgorithm) {
@@ -876,6 +920,7 @@ export class DownloadTask extends EventEmitter {
       retryCount: this.retryCount,
       errorMessage: this.errorMessage,
       isStreaming: this.isStreaming,
+      finishing: this.finishing || undefined,
       description: this.description,
       createdAt: this.createdAt,
       updatedAt: Date.now(),

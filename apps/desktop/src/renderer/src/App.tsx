@@ -7,7 +7,7 @@ import { CategoryTree, matchesSelection, type TreeSelection } from './components
 import { DownloadGrid } from './components/DownloadGrid';
 import { Dialog } from './components/Dialog';
 import { AddUrlDialog, FileInfoDialog, type NewDownloadDraft } from './components/AddUrlDialogs';
-import { ProgressDialog, CompleteDialog } from './components/ProgressDialog';
+import { CompleteDialog } from './components/progress/CompleteDialog';
 import { OptionsDialog } from './components/OptionsDialog';
 import { SchedulerModal } from './components/SchedulerModal';
 import { BatchDownloadModal } from './components/BatchDownloadModal';
@@ -31,7 +31,6 @@ export const App: React.FC = () => {
   const draft = drafts[0] ?? null;
   const pushDraft = (d: NewDownloadDraft) => setDrafts((q) => (q.some((x) => x.url === d.url) ? q : [...q, d]));
   const closeDraft = () => setDrafts((q) => q.slice(1));
-  const [progressId, setProgressId] = useState<string | null>(null);
   const [completeItem, setCompleteItem] = useState<DownloadItem | null>(null);
   const [options, setOptions] = useState(false);
   const [scheduler, setScheduler] = useState(false);
@@ -97,14 +96,19 @@ export const App: React.FC = () => {
         pendingUpdates.current.delete(item.id);
         upsert(item);
       }),
-      api.onCompleted(({ item }) => {
+      api.onCompleted(({ item, inWindow }) => {
         pendingUpdates.current.delete(item.id);
         upsert(item);
-        setProgressId((cur) => (cur === item.id ? null : cur));
-        setShowCompleteDialog((enabled) => {
-          if (enabled) setCompleteItem(item);
-          return enabled;
+        if (inWindow) return; // its own progress window shows the result
+        // Read the setting now: it may have been switched off from a progress window.
+        api.getSettings().then((s) => {
+          setShowCompleteDialog(s.showCompleteDialog);
+          if (s.showCompleteDialog) setCompleteItem(item);
         });
+      }),
+      api.onTaskRemoved((id) => {
+        pendingUpdates.current.delete(id);
+        setDownloads((prev) => prev.filter((d) => d.id !== id));
       }),
       api.onError(() => { /* status event already carries the error item */ }),
       api.onClipboardUrlDetected((url) => {
@@ -132,7 +136,6 @@ export const App: React.FC = () => {
   const selectedItems = useMemo(() => downloads.filter((d) => selectedIds.has(d.id)), [downloads, selectedIds]);
   const totalSpeed = downloads.reduce((a, d) => a + (d.status === 'downloading' ? d.speedBps ?? 0 : 0), 0);
   const activeCount = downloads.filter((d) => d.status === 'downloading').length;
-  const progressItem = progressId ? downloads.find((d) => d.id === progressId) ?? null : null;
 
   const canResume = selectedItems.some((d) => d.status !== 'downloading' && d.status !== 'completed');
   const canStop = selectedItems.some((d) => d.status === 'downloading' || d.status === 'queued');
@@ -144,7 +147,7 @@ export const App: React.FC = () => {
     const item = await api.addDownload(req);
     upsert(item);
     setSelectedIds(new Set([item.id]));
-    if (startNow) setProgressId(item.id);
+    if (startNow) void api.openProgressWindow(item.id);
   };
 
   const handleAddMany = async (reqs: AddDownloadRequest[], _startNow: boolean) => {
@@ -200,10 +203,10 @@ export const App: React.FC = () => {
     if (!confirmDelete) return;
     const ids = confirmDelete.ids;
     setConfirmDelete(null);
-    await Promise.all(ids.map((id) => api.deleteDownload(id, alsoDeleteFiles)));
+    // Off the list at once; the engine finishes closing connections in the background.
     setDownloads((prev) => prev.filter((d) => !ids.includes(d.id)));
     setSelectedIds(new Set());
-    setProgressId((cur) => (cur && ids.includes(cur) ? null : cur));
+    await Promise.all(ids.map((id) => api.deleteDownload(id, alsoDeleteFiles)));
   };
 
   const deleteCompleted = () => askDelete(downloads.filter((d) => d.status === 'completed'));
@@ -225,7 +228,7 @@ export const App: React.FC = () => {
 
   const openItem = (d: DownloadItem) => {
     if (d.status === 'completed') void api.openFile(d.savePath);
-    else setProgressId(d.id);
+    else void api.openProgressWindow(d.id);
   };
 
   const redownload = async (items: DownloadItem[]) => {
@@ -393,20 +396,6 @@ export const App: React.FC = () => {
         />
       )}
       {draft && <FileInfoDialog key={draft.url} draft={draft} queues={queues} onCancel={closeDraft} onSubmit={handleAdd} onSubmitMany={handleAddMany} />}
-
-      {progressItem && (
-        <ProgressDialog
-          item={progressItem}
-          onHide={() => setProgressId(null)}
-          onPause={(id) => void api.pauseDownload(id)}
-          onResume={(id) => void api.resumeDownload(id)}
-          onCancel={(id) => {
-            const d = downloads.find((x) => x.id === id);
-            setProgressId(null);
-            if (d) askDelete([d]);
-          }}
-        />
-      )}
 
       {completeItem && (
         <CompleteDialog

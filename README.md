@@ -52,6 +52,7 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 - **Descarga multiconexión (1 a 32 conexiones, 8 por defecto).** El archivo se reparte en segmentos que se descargan a la vez.
 - **División dinámica de segmentos.** Cuando una conexión termina su parte, TurboGet busca el segmento al que más le falta y lo parte por la mitad, así ninguna conexión se queda parada mientras otra va lenta.
 - **Pausar y reanudar sin perder nada**, también después de cerrar la app o reiniciar el PC (usa cabeceras HTTP `Range`).
+- **Una ventana de progreso por descarga**, independiente: se puede minimizar, mover o dejar abierta, y la ventana principal sigue usable detrás. Pausar y Eliminar responden al instante aunque una conexión tarde en cerrarse.
 - **Reintentos automáticos** con espera exponencial cuando se cae la conexión.
 - **Escritura directa al disco** en la posición de cada segmento: no carga el archivo en memoria, aunque pese varios GB.
 - **Límite de velocidad** global y por descarga.

@@ -2,6 +2,19 @@
 
 Cambios importantes de TurboGet, del más reciente al más antiguo.
 
+## 2026-12-09 — Ventanas de progreso independientes y Pausar/Eliminar que siempre responden
+
+### Cambiado
+- Cada descarga abre su propia ventana de progreso (como un gestor de descargas clásico): se puede minimizar, mover o dejar abierta, cada descarga tiene la suya y la ventana principal sigue usable detrás. Antes era un cuadro dentro de la ventana principal que la bloqueaba entera y solo dejaba ver una descarga.
+- Al terminar, la misma ventana muestra el aviso de "Descarga completada" (o se cierra, según "Al terminar").
+
+### Corregido
+- Pausar y Eliminar podían quedarse sin responder y dejar la app como colgada: esperaban a que todas las conexiones terminaran de cerrarse antes de avisar a la interfaz, y con archivos de varios GB una escritura lenta al disco las retenía. Ahora el cambio se ve al instante y la limpieza termina en segundo plano (con un tiempo máximo).
+- Una descarga eliminada sale de la lista en el acto y no vuelve a aparecer.
+- Reanudar justo después de pausar espera a que las conexiones viejas se cierren, así no escriben en el archivo nuevo.
+- Mientras TurboGet guarda un archivo grande al terminar, la ventana muestra "Guardando el archivo..." en lugar de quedarse congelada en el 100 %.
+- Extensión 1.0.4: las pestañas abiertas antes de recargar la extensión llenaban la página de errores "Extension context invalidated" al reproducir vídeos. Ahora esos mensajes se descartan sin error.
+
 ## 2026-12-06 — Extensión 1.0.3: sin peleas entre versiones
 
 ### Corregido
