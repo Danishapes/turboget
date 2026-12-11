@@ -247,7 +247,8 @@ Para el instalador de Windows (`npm run build:installer`), copia antes `yt-dlp.e
 ```bash
 # 1. sube "version" en apps/desktop/package.json (p. ej. 1.1.0 -> 1.2.0) y haz commit
 npm run build:installer               # TurboGet_Installer_v1.2.0.exe + su .sha256
-npm run publish:release -- --dry-run  # muestra qué se publicaría
+# 2. en Linux: npm run build:installer:linux, y copia TurboGet_v1.2.0_Linux.zip a release/installer
+npm run publish:release -- --dry-run  # muestra qué se publicaría (--sin-linux: solo Windows)
 npm run publish:release               # crea la release en GitHub con las notas del CHANGELOG
 ```
 

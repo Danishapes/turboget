@@ -3,7 +3,8 @@
 //
 //   1. raise "version" in apps/desktop/package.json
 //   2. npm run build:installer
-//   3. npm run publish:release            (add --dry-run to only show what would be published)
+//   3. copy the Linux zip (npm run build:installer:linux, on Linux) into release/installer
+//   4. npm run publish:release            (--dry-run: only show it; --sin-linux: Windows only)
 //
 // Token: GITHUB_TOKEN, or the one Git already uses for github.com (Git Credential Manager).
 // Release notes: the CHANGELOG.md sections written since the previous release.
@@ -27,6 +28,13 @@ function fail(msg) {
 }
 
 if (!fs.existsSync(installer) || !fs.existsSync(shaFile)) fail(`Falta ${path.basename(installer)} (o su .sha256): ejecuta antes "npm run build:installer".`);
+// Linux package (built on Linux: npm run build:installer:linux), copied next to the .exe. Optional.
+const linuxZip = path.join(rootDir, 'release', 'installer', `TurboGet_v${version}_Linux.zip`);
+const withLinux = fs.existsSync(linuxZip);
+if (!withLinux && !process.argv.includes('--sin-linux')) {
+  fail(`Falta ${path.basename(linuxZip)}. Cópialo a release/installer o publica solo Windows con --sin-linux.`);
+}
+const assets = [installer, shaFile, ...(withLinux ? [linuxZip] : [])];
 
 function git(...args) {
   return execFileSync('git', args, { cwd: rootDir, encoding: 'utf-8' }).trim();
@@ -59,8 +67,13 @@ async function api(method, url, body, headers = {}) {
   return { status: res.status, json: text ? JSON.parse(text) : null };
 }
 
-/** CHANGELOG sections ("## YYYY-MM-DD — ...") dated on or after the previous release. */
+/**
+ * Public notes, seen by everyone: docs/releases/v<version>.md if written (neutral product tone),
+ * otherwise the CHANGELOG sections ("## YYYY-MM-DD — ...") dated on or after the previous release.
+ */
 function releaseNotes(sinceIso) {
+  const written = path.join(rootDir, 'docs', 'releases', `${tag}.md`);
+  if (fs.existsSync(written)) return fs.readFileSync(written, 'utf-8').trim();
   const log = fs.readFileSync(path.join(rootDir, 'CHANGELOG.md'), 'utf-8');
   const since = sinceIso ? sinceIso.slice(0, 10) : '0000-00-00';
   const sections = log.split(/\r?\n(?=## )/).filter((s) => /^## \d{4}-\d{2}-\d{2}/.test(s));
@@ -70,10 +83,10 @@ function releaseNotes(sinceIso) {
 
 const previous = await api('GET', `/repos/${REPO}/releases/latest`);
 if (previous.status !== 404 && previous.json?.tag_name === tag) fail(`${tag} ya está publicada. Sube la versión en apps/desktop/package.json.`);
-const notes = `${releaseNotes(previous.json?.published_at)}\n\n---\nLos que ya tienen TurboGet instalado en Windows reciben esta versión solos.`;
+const notes = releaseNotes(previous.json?.published_at);
 
 console.log(`Versión: ${tag} (commit ${commit.slice(0, 7)})`);
-console.log(`Instalador: ${path.basename(installer)} (${(fs.statSync(installer).size / 1048576).toFixed(1)} MB)`);
+for (const f of assets) console.log(`Archivo: ${path.basename(f)} (${(fs.statSync(f).size / 1048576).toFixed(1)} MB)`);
 console.log(`Notas:\n${notes}\n`);
 if (dryRun) {
   console.log('(--dry-run: no se publicó nada)');
@@ -89,7 +102,7 @@ const created = await api('POST', `/repos/${REPO}/releases`, JSON.stringify({
 }));
 const release = created.json;
 
-for (const file of [installer, shaFile]) {
+for (const file of assets) {
   const name = path.basename(file);
   console.log(`Subiendo ${name}...`);
   const uploadUrl = release.upload_url.replace(/\{.*\}$/, '') + `?name=${encodeURIComponent(name)}`;
