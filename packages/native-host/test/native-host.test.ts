@@ -91,4 +91,24 @@ describe('TurboGet Native Messaging & OS Bridge Tests', () => {
     await bridge.stop();
     fs.rmSync(configDir, { recursive: true, force: true });
   });
+
+  test('WebSocketBridge reports when the browser extension checks in (for the tutorial)', async () => {
+    const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-bridge-'));
+    let pings = 0;
+    const bridge = new WebSocketBridge({ port: 0, configDir, onExtensionPing: () => pings++ });
+    const port = await bridge.start();
+    try {
+      // A local tool without an Origin is not the extension.
+      await (await fetch(`http://127.0.0.1:${port}/api/ping`, { headers: { Connection: 'close' } })).text();
+      assert.strictEqual(pings, 0);
+      // A web page is refused before it counts.
+      await (await fetch(`http://127.0.0.1:${port}/api/ping`, { headers: { Origin: 'https://evil-site.com', Connection: 'close' } })).text();
+      assert.strictEqual(pings, 0);
+      await (await fetch(`http://127.0.0.1:${port}/api/ping`, { headers: { Origin: 'chrome-extension://abcdefghijklm', Connection: 'close' } })).text();
+      assert.strictEqual(pings, 1);
+    } finally {
+      await bridge.stop();
+      fs.rmSync(configDir, { recursive: true, force: true });
+    }
+  });
 });

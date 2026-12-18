@@ -9,7 +9,7 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)
 ![Chrome Extension](https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-71%20pasando-brightgreen)
+![Tests](https://img.shields.io/badge/tests-72%20pasando-brightgreen)
 ![Plataformas](https://img.shields.io/badge/plataformas-Windows%2010%2F11%20%7C%20Linux-0078D6)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-blue)
 
@@ -47,6 +47,9 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 ---
 
 ## ✨ Funcionalidades
+
+### Primeros pasos
+- **Tutorial de introducción** que se abre la primera vez (y en *Ayuda → Tutorial de introducción*): cómo instalar la extensión en Chrome, Edge, Brave u Opera paso a paso, con la ruta de la carpeta para copiar y un aviso en directo cuando la extensión ya está conectada; cómo hacer la primera descarga, bajar vídeos y música, y los trucos básicos.
 
 ### Motor de descargas
 - **Descarga multiconexión (1 a 32 conexiones, 8 por defecto).** El archivo se reparte en segmentos que se descargan a la vez.
@@ -106,7 +109,7 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 | Comunicación | **Native Messaging**, **Named Pipes / Unix sockets**, **HTTP local** | Paso de descargas del navegador a la app |
 | Vídeo | **yt-dlp** + **FFmpeg** | Sitios de vídeo, playlists, conversión a MP3, unión de streams |
 | Empaquetado | **esbuild**, **Inno Setup** (Windows), instalador `.run` autoextraíble (Linux) | Compilación e instaladores |
-| Pruebas | **Test runner nativo de Node** (`node:test`) | 71 pruebas de unidad e integración con un servidor HTTP simulado |
+| Pruebas | **Test runner nativo de Node** (`node:test`) | 72 pruebas de unidad e integración con un servidor HTTP simulado |
 | Organización | **npm workspaces** (monorepo) | Cinco paquetes que comparten tipos y utilidades |
 
 ---
@@ -184,7 +187,7 @@ turboget/
 ├── packages/
 │   ├── engine/                  Motor: segmentador, HTTP/FTP, disco, colas, programador, yt-dlp
 │   │   └── test/                52 pruebas + servidor HTTP simulado
-│   ├── native-host/             Host de Native Messaging y puente HTTP local (+ 6 pruebas)
+│   ├── native-host/             Host de Native Messaging y puente HTTP local (+ 7 pruebas)
 │   └── shared/                  Tipos, categorías y utilidades comunes
 ├── scripts/                     Empaquetado portable, instalador de Windows (Inno Setup) y de Linux
 └── docs/screenshots/            Capturas de este README
@@ -247,7 +250,7 @@ Para desinstalar: `~/.local/share/turboget/uninstall.sh` (añade `--purge` para 
 ```bash
 npm ci                    # instala las dependencias de todos los paquetes
 npm run build             # compila motor, host nativo, app y extensión
-npm test                  # ejecuta las 71 pruebas
+npm test                  # ejecuta las 72 pruebas
 npm --workspace=apps/desktop start   # abre la app de escritorio
 ```
 
@@ -269,7 +272,7 @@ La versión solo sale de un sitio (`apps/desktop/package.json`): el ejecutable, 
 
 ## 🧪 Pruebas automatizadas
 
-71 pruebas con el test runner nativo de Node, contra un **servidor HTTP simulado** que puede cortar conexiones, redirigir, pedir autenticación o no aceptar `Range`.
+72 pruebas con el test runner nativo de Node, contra un **servidor HTTP simulado** que puede cortar conexiones, redirigir, pedir autenticación o no aceptar `Range`.
 
 | Archivo | Pruebas | Qué comprueba |
 |---|---|---|
@@ -286,7 +289,7 @@ La versión solo sale de un sitio (`apps/desktop/package.json`): el ejecutable, 
 | `lists-and-logins.test.ts` | 8 | Listas en texto, `.ef2` y `.json` (ida y vuelta con nombre, carpeta, hash y espejos), inicios de sesión que valen para subdominios pero nunca para otro sitio, y categorías propias con su carpeta |
 | `update-core.test.ts` | 5 | Comparación de versiones, elección del instalador de la release, descarga verificada por SHA-256 y descarte de una descarga manipulada |
 | `media-compat.test.ts` | 2 | Conversión del audio Opus a AAC para que los reproductores de Windows tengan sonido |
-| `native-host.test.ts` | 3 | Protocolo de 4 bytes de Native Messaging, token y validación de origen del puente HTTP |
+| `native-host.test.ts` | 4 | Protocolo de 4 bytes de Native Messaging, token y validación de origen del puente HTTP, y aviso de que la extensión está conectada (solo con origen de extensión) |
 | `e2e-pipe.test.ts` | 2 | Paso de descargas por el named pipe hasta el motor, de punta a punta |
 
 Las pruebas usan su propio canal y carpeta temporal, así que se pueden ejecutar con TurboGet abierto sin tocarlo.

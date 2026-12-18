@@ -1,5 +1,6 @@
 @import './theme.css';
 @import './lists.css';
+@import './tutorial.css';
 
 * {
   margin: 0;

@@ -1,0 +1,57 @@
+/* Beginner's tutorial (components/tutorial). */
+
+.tut-progress { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
+.tut-dot {
+  display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px;
+  border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-card);
+  color: var(--text-muted); font: inherit; font-size: 11px; cursor: pointer;
+}
+.tut-dot span {
+  display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--border-strong); color: #fff; font-size: 10px; font-weight: 700;
+}
+.tut-dot.done span { background: var(--status-downloading); }
+.tut-dot.current { border-color: var(--accent); color: var(--text-main); background: var(--accent-light); }
+.tut-dot.current span { background: var(--accent); }
+
+.tut-body { max-height: calc(100vh - 230px); min-height: 250px; overflow-y: auto; padding-right: 4px; line-height: 1.45; }
+.tut-body p { margin-bottom: 8px; }
+.tut-body code {
+  padding: 1px 5px; border-radius: 3px; background: var(--bg-field-readonly); border: 1px solid var(--border-subtle);
+  font-family: Consolas, 'DejaVu Sans Mono', monospace; font-size: 11px;
+}
+
+.tut-hero { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.tut-hero strong { font-size: 16px; }
+.tut-hero p { margin: 2px 0 0; color: var(--text-muted); }
+
+.tut-list { margin: 0 0 10px 18px; padding: 0; }
+.tut-list li { margin-bottom: 5px; }
+.tut-tips { list-style: none; margin-left: 0; }
+.tut-tips li { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
+.tut-tips svg { margin-top: 2px; flex-shrink: 0; }
+
+.tut-card {
+  display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; margin-bottom: 8px;
+  border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--bg-card);
+}
+.tut-card svg { flex-shrink: 0; margin-top: 1px; }
+
+.tut-browsers { display: flex; gap: 6px; margin-bottom: 10px; }
+.tut-browsers .btn { min-width: 80px; }
+
+.tut-steps { margin: 0 0 10px 20px; padding: 0; }
+.tut-steps li { margin-bottom: 8px; padding-left: 2px; }
+.tut-inline { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 8px; min-width: 0; vertical-align: middle; }
+.tut-path { display: flex; align-items: center; gap: 2px; margin: 4px 0 2px; flex-wrap: wrap; }
+.tut-path code { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tut-status {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 4px;
+  border: 1px solid var(--status-paused); color: var(--text-main); background: var(--accent-light);
+}
+.tut-status.ok { border-color: var(--status-downloading); color: var(--status-downloading); font-weight: 600; }
+.tut-spin { animation: tut-spin 1.2s linear infinite; }
+@keyframes tut-spin { to { transform: rotate(360deg); } }
+
+.tut-skip { margin-right: auto; }

@@ -48,6 +48,8 @@ interface AppSettings {
   customCategories: CustomCategorySetting[];
   /** Keep the PC awake while something is downloading. */
   preventSleep: boolean;
+  /** The beginner's tutorial was shown (it opens by itself until then). */
+  tutorialSeen: boolean;
 }
 
 function getExtensionDirectory(): string {
@@ -101,6 +103,7 @@ function loadSettings(): AppSettings {
     onDuplicate: 'rename',
     customCategories: [],
     preventSleep: true,
+    tutorialSeen: false,
   };
   try {
     const saved = JSON.parse(fs.readFileSync(settingsFile(), 'utf-8'));
@@ -677,6 +680,8 @@ function setupIpcHandlers(eng: DownloadEngine) {
       platform: process.platform,
     };
   });
+  // Tutorial: has the browser extension reached TurboGet yet?
+  ipcMain.handle('turboget:extension-status', () => ({ lastContact: ipcServer?.lastExtensionContact ?? 0, now: Date.now() }));
   ipcMain.handle('turboget:register-native-host', () => {
     try {
       // Linux install: write the browsers' host manifests (absolute path to the shipped launcher).

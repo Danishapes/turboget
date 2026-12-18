@@ -19,6 +19,8 @@ export interface WebSocketBridgeOptions {
   /** Folder for ws_auth.json and pending_queue (default ~/.turboget; tests use a temp folder). */
   configDir?: string;
   onAddDownload?: (data: any) => Promise<any>;
+  /** The browser extension checked in (it pings every 30 s while the browser is open). */
+  onExtensionPing?: () => void;
 }
 
 export class WebSocketBridge {
@@ -121,6 +123,7 @@ export class WebSocketBridge {
 
     // 3. Health & Discovery Ping (Authorized extensions and localhost)
     if (url.pathname === '/api/ping') {
+      if (isExtensionOrigin) this.options.onExtensionPing?.();
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         status: 'pong',

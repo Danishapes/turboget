@@ -5,6 +5,7 @@ Cambios importantes de TurboGet, del más reciente al más antiguo.
 ## 2026-12-17 — TurboGet 1.3.0: listas, búsqueda, arrastrar enlaces e inicios de sesión
 
 ### Nuevo
+- **Tutorial de introducción para principiantes.** Se abre solo la primera vez y luego desde Ayuda → Tutorial de introducción. Cinco pasos: qué es TurboGet, cómo instalar la extensión en Chrome, Edge, Brave u Opera (con los nombres exactos de cada botón, la ruta de la carpeta para copiar o abrir, y un aviso en directo de "✓ Extensión conectada" cuando ya funciona), la primera descarga, vídeos y música, y trucos útiles.
 - **Arrastrar y soltar enlaces** sobre la ventana principal: un enlace del navegador, texto con direcciones o un archivo de lista (`.txt`, `.ef2`, `.json`). Un solo enlace abre el diálogo de información de siempre; varios abren una lista para marcar cuáles descargar.
 - **Exportar e importar la lista de descargas** (Tareas → Exportar lista / Importar lista). En `.json` se conservan nombre, carpeta, descripción, hash y espejos; también se puede guardar como `.txt` (solo enlaces) o `.ef2`, el formato de otros gestores de descargas, que también se puede importar. Si una carpeta de la lista no existe en este equipo, se usa la de siempre.
 - **Buscador** en la barra de herramientas (Ctrl+F): filtra por nombre, dirección o descripción; Esc lo borra.

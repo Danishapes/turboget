@@ -19,6 +19,7 @@ import { playCompleteSound, playErrorSound } from './utils/sounds';
 import { SearchBox, matchesSearch } from './components/SearchBox';
 import { ImportDialog } from './components/ImportDialog';
 import { useDropLinks, type DroppedLinks } from './hooks/useDropLinks';
+import { TutorialDialog } from './components/tutorial/TutorialDialog';
 import type { AppSettings } from '../../preload/index';
 
 type ConfirmState = { ids: string[]; hasCompleted: boolean } | null;
@@ -52,13 +53,15 @@ export const App: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [showCompleteDialog, setShowCompleteDialog] = useState(true);
   const [search, setSearch] = useState('');
+  // Beginner's tutorial: opens by itself until it has been seen once.
+  const [tutorial, setTutorial] = useState(false);
   // Links from Importar lista or dropped on the window, waiting to be picked.
   const [importing, setImporting] = useState<DroppedLinks | null>(null);
   // Bumped when the custom categories change, so the tree and the icons redraw.
   const [, setCategoriesVersion] = useState(0);
 
   const anyDialogOpen = useRef(false);
-  anyDialogOpen.current = Boolean(addUrl || draft || options || scheduler || batch || grabber || browserInt || confirmDelete || props || refresh || about || importing || notice || completeItem);
+  anyDialogOpen.current = Boolean(addUrl || draft || options || scheduler || batch || grabber || browserInt || confirmDelete || props || refresh || about || importing || notice || completeItem || tutorial);
 
   const applySettings = useCallback((s: AppSettings) => {
     setShowCompleteDialog(s.showCompleteDialog);
@@ -88,7 +91,10 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     void reloadAll();
-    api.getSettings().then(applySettings);
+    api.getSettings().then((s) => {
+      applySettings(s);
+      if (!s.tutorialSeen) setTutorial(true);
+    });
     api.getAppVersion().then(setAppVersion);
 
     // Progress arrives every 250 ms per task: coalesce into one render per tick.
@@ -404,6 +410,8 @@ export const App: React.FC = () => {
     {
       label: 'Ayuda',
       entries: [
+        { label: 'Tutorial de introducción', onClick: () => setTutorial(true) },
+        { separator: true },
         { label: 'Buscar actualizaciones de TurboGet', onClick: () => void checkAppUpdate() },
         { label: 'Actualizar el módulo de vídeo (yt-dlp)', onClick: () => void checkYtDlp() },
         { separator: true },
@@ -578,6 +586,15 @@ export const App: React.FC = () => {
         <Dialog title="TurboGet" width={400} onClose={() => setNotice(null)} footer={<button className="btn" onClick={() => setNotice(null)}>Aceptar</button>}>
           <p style={{ whiteSpace: 'pre-line', wordBreak: 'break-word' }}>{notice}</p>
         </Dialog>
+      )}
+
+      {tutorial && (
+        <TutorialDialog
+          onClose={() => {
+            setTutorial(false);
+            void api.saveSettings({ tutorialSeen: true });
+          }}
+        />
       )}
 
       {about && (

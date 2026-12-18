@@ -18,6 +18,8 @@ export class DesktopIpcServer {
   private onExternalDownload: (data: any) => { success: boolean; id?: string; error?: string };
   private configDir: string;
   private bridgePortOverride?: number;
+  /** When the browser extension last reached TurboGet (0 = not since TurboGet started). */
+  public lastExtensionContact = 0;
 
   /**
    * `options` exist for tests: a private pipe, port and folder, so a test run never talks to
@@ -104,7 +106,11 @@ export class DesktopIpcServer {
         port: this.bridgePortOverride,
         configDir: this.configDir,
         onAddDownload: async (payload: any) => {
+          this.lastExtensionContact = Date.now();
           return this.handleAddDownload(payload);
+        },
+        onExtensionPing: () => {
+          this.lastExtensionContact = Date.now();
         },
       });
       await this.wsBridge.start();
@@ -150,6 +156,7 @@ export class DesktopIpcServer {
     }
 
     if (msg.action === 'ping') {
+      this.lastExtensionContact = Date.now(); // the native host relays the extension's ping
       return {
         action: 'pong',
         version: '1.0.0',

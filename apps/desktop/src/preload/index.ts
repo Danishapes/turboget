@@ -36,6 +36,8 @@ export interface AppSettings {
   customCategories: CustomCategory[];
   /** Keep the PC awake while something is downloading. */
   preventSleep: boolean;
+  /** The beginner's tutorial was shown (it opens by itself until then). */
+  tutorialSeen: boolean;
   categoryFolders?: Record<string, string>;
 }
 
@@ -112,6 +114,8 @@ export interface TurboGetAPI {
   getExtensionInfo: () => Promise<{ extensionPath: string; nativeHostInstalled: boolean; wsPort: number; platform?: string }>;
   registerNativeHost: () => Promise<{ success: boolean; manifestPath?: string; error?: string }>;
   openExtensionFolder: () => Promise<boolean>;
+  /** When the browser extension last reached TurboGet (0 = not yet), and the main process clock. */
+  getExtensionStatus: () => Promise<{ lastContact: number; now: number }>;
   getMediaInfo: (url: string) => Promise<{ title: string; thumbnail?: string; duration?: number; durationStr?: string; filesizeApprox?: number; ext?: string } | null>;
   /** Lists the videos of a playlist link (null if it is not a playlist or yt-dlp failed). */
   getPlaylist: (url: string) => Promise<{ title: string; entries: { id: string; url: string; title: string; duration?: number }[] } | null>;
@@ -200,6 +204,7 @@ const api: TurboGetAPI = {
   getExtensionInfo: () => invoke('turboget:get-extension-info'),
   registerNativeHost: () => invoke('turboget:register-native-host'),
   openExtensionFolder: () => invoke('turboget:open-extension-folder'),
+  getExtensionStatus: () => invoke('turboget:extension-status'),
   getMediaInfo: (url) => invoke('turboget:get-media-info', url),
   getPlaylist: (url) => invoke('turboget:get-playlist', url),
   updateYtDlp: () => invoke('turboget:update-ytdlp'),
