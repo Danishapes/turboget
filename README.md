@@ -9,7 +9,7 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)
 ![Chrome Extension](https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-42%20pasando-brightgreen)
+![Tests](https://img.shields.io/badge/tests-59%20pasando-brightgreen)
 ![Plataformas](https://img.shields.io/badge/plataformas-Windows%2010%2F11%20%7C%20Linux-0078D6)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-blue)
 
@@ -50,13 +50,15 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 
 ### Motor de descargas
 - **Descarga multiconexión (1 a 32 conexiones, 8 por defecto).** El archivo se reparte en segmentos que se descargan a la vez.
-- **División dinámica de segmentos.** Cuando una conexión termina su parte, TurboGet busca el segmento al que más le falta y lo parte por la mitad, así ninguna conexión se queda parada mientras otra va lenta.
+- **División dinámica de segmentos.** Cuando una conexión termina su parte, ayuda a la que más va a tardar en acabar (lo que le falta dividido entre su velocidad) y reparte en proporción, así ninguna conexión se queda parada y el final no espera a una conexión lenta.
+- **Reconexión de conexiones atascadas o muy lentas.** Si una conexión deja de recibir datos 12 s o va cinco veces más lenta que las demás, se cierra y se abre otra.
+- **Límite de conexiones por servidor** (16 por defecto), sumando todas las descargas, para que muchas conexiones no provoquen cortes ni bloqueos. Si el servidor rechaza conexiones extra (HTTP 429/503), TurboGet sigue con menos.
 - **Pausar y reanudar sin perder nada**, también después de cerrar la app o reiniciar el PC (usa cabeceras HTTP `Range`).
 - **Una ventana de progreso por descarga**, independiente: se puede minimizar, mover o dejar abierta, y la ventana principal sigue usable detrás. Pausar y Eliminar responden al instante aunque una conexión tarde en cerrarse.
 - **Reintentos automáticos** con espera exponencial cuando se cae la conexión.
 - **Escritura directa al disco** en la posición de cada segmento: no carga el archivo en memoria, aunque pese varios GB.
 - **Límite de velocidad** global y por descarga.
-- **Verificación MD5 / SHA-256**, **servidores espejo** de respaldo y **renovación de enlaces caducados** sin perder el progreso.
+- **Verificación MD5 / SHA-1 / SHA-256** (se pega el hash al añadir la descarga y el tipo se detecta solo), **servidores espejo** de respaldo y **renovación de enlaces caducados** sin perder el progreso.
 - **HTTP, HTTPS y FTP**, con autenticación Basic y Digest, proxy del sistema o manual.
 
 ### Vídeo y audio
@@ -73,6 +75,8 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 - **Al terminar una cola**: apagar, suspender o hibernar el equipo, o ejecutar un comando (por ejemplo, un antivirus).
 - **Descargas por lote** con patrones: `archivo[001-100].jpg`, `[a-z]`, rangos inversos.
 - **Site Grabber**: recorre una web hasta 4 niveles de profundidad y lista los archivos que encuentra, filtrados por tipo.
+- **Antivirus o comando tras cada descarga** (`%FILE%`, `%DIR%`, `%NAME%`), con acceso directo a Microsoft Defender o ClamAV; si el comando falla, avisa.
+- **Sonido** al terminar o fallar una descarga y **tema oscuro** (claro, oscuro o según el sistema).
 - **Detección de enlaces copiados** al portapapeles, icono en la bandeja del sistema e inicio con el sistema.
 
 ### Integración con el navegador
@@ -95,7 +99,7 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 | Comunicación | **Native Messaging**, **Named Pipes / Unix sockets**, **HTTP local** | Paso de descargas del navegador a la app |
 | Vídeo | **yt-dlp** + **FFmpeg** | Sitios de vídeo, playlists, conversión a MP3, unión de streams |
 | Empaquetado | **esbuild**, **Inno Setup** (Windows), instalador `.run` autoextraíble (Linux) | Compilación e instaladores |
-| Pruebas | **Test runner nativo de Node** (`node:test`) | 42 pruebas de unidad e integración con un servidor HTTP simulado |
+| Pruebas | **Test runner nativo de Node** (`node:test`) | 59 pruebas de unidad e integración con un servidor HTTP simulado |
 | Organización | **npm workspaces** (monorepo) | Cinco paquetes que comparten tipos y utilidades |
 
 ---
@@ -136,7 +140,7 @@ El proyecto es un **monorepo con cinco paquetes**:
 1. **Sondeo.** El motor pide la cabecera del archivo para saber su tamaño, su nombre real (`Content-Disposition`) y si el servidor acepta `Range`. Si no lo acepta, descarga con una sola conexión.
 2. **Reparto.** Divide el archivo en N segmentos iguales (`segmenter.ts`) y abre una conexión por segmento. Las conexiones reutilizan la sesión TLS gracias a *keep-alive*.
 3. **Escritura.** Reserva el espacio en disco y cada conexión escribe directamente en la posición (offset) de su segmento (`disk-writer.ts`). Nunca se junta el archivo en memoria.
-4. **Reparto dinámico.** Cuando una conexión acaba, el segmentador busca el segmento con más bytes pendientes y, si quedan al menos 1 MB, lo parte por la mitad. La conexión libre se queda con la segunda mitad.
+4. **Reparto dinámico.** Cuando una conexión acaba, el segmentador busca el segmento que más va a tardar (bytes pendientes entre su velocidad, suavizada en ~1 s) y, si quedan al menos 1 MB, lo parte en proporción a las velocidades: si la conexión dueña es lenta, la libre se queda con casi todo. Un vigilante (`connection-watchdog.ts`) reabre las conexiones atascadas o muy lentas, y un limitador compartido (`host-limiter.ts`) reparte las plazas de cada servidor entre todas las descargas. Todo esto vive en `segment-workers.ts`.
 5. **Persistencia.** El estado de cada segmento se guarda en un archivo `.meta` junto al temporal, y la lista de descargas en un JSON con copia de seguridad y escritura atómica (`store.ts`). Por eso se puede reanudar tras cerrar la app.
 6. **Errores.** Los fallos de red se reintentan con espera exponencial (1 s, 2 s, 4 s… hasta 15 s); los errores definitivos (404, 403) no se reintentan. Si hay espejos, se cambia al siguiente.
 7. **Final.** Se mueve el archivo a su carpeta, se comprueba el hash si se pidió y se avisa a la interfaz.
@@ -172,8 +176,8 @@ turboget/
 │       └── src/popup/ options/  Ventana de la extensión y página de opciones
 ├── packages/
 │   ├── engine/                  Motor: segmentador, HTTP/FTP, disco, colas, programador, yt-dlp
-│   │   └── test/                37 pruebas + servidor HTTP simulado
-│   ├── native-host/             Host de Native Messaging y puente HTTP local (+ 5 pruebas)
+│   │   └── test/                48 pruebas + servidor HTTP simulado
+│   ├── native-host/             Host de Native Messaging y puente HTTP local (+ 6 pruebas)
 │   └── shared/                  Tipos, categorías y utilidades comunes
 ├── scripts/                     Empaquetado portable, instalador de Windows (Inno Setup) y de Linux
 └── docs/screenshots/            Capturas de este README
@@ -236,7 +240,7 @@ Para desinstalar: `~/.local/share/turboget/uninstall.sh` (añade `--purge` para 
 ```bash
 npm ci                    # instala las dependencias de todos los paquetes
 npm run build             # compila motor, host nativo, app y extensión
-npm test                  # ejecuta las 53 pruebas
+npm test                  # ejecuta las 59 pruebas
 npm --workspace=apps/desktop start   # abre la app de escritorio
 ```
 
@@ -258,7 +262,7 @@ La versión solo sale de un sitio (`apps/desktop/package.json`): el ejecutable, 
 
 ## 🧪 Pruebas automatizadas
 
-53 pruebas con el test runner nativo de Node, contra un **servidor HTTP simulado** que puede cortar conexiones, redirigir, pedir autenticación o no aceptar `Range`.
+59 pruebas con el test runner nativo de Node, contra un **servidor HTTP simulado** que puede cortar conexiones, redirigir, pedir autenticación o no aceptar `Range`.
 
 | Archivo | Pruebas | Qué comprueba |
 |---|---|---|
@@ -269,6 +273,7 @@ La versión solo sale de un sitio (`apps/desktop/package.json`): el ejecutable, 
 | `grabber-batch.test.ts` | 3 | Patrones de lote, rastreo de webs, cambio a servidores espejo |
 | `robustness.test.ts` | 3 | Conexiones cortadas sin corromper el archivo, reanudación tras reiniciar la app, error 404 sin reintentos infinitos |
 | `stop-responsiveness.test.ts` | 3 | Pausar responde al instante aunque una escritura al disco se atasque, una descarga eliminada no vuelve a la lista, reanudar justo tras pausar deja el archivo intacto |
+| `smart-connections.test.ts` | 6 | Una conexión libre ayuda a la que acabará última y se lleva casi todo el trozo de una lenta, el vigilante detecta conexiones atascadas y lentas, el límite por servidor nunca se supera con 8 conexiones, una conexión colgada se reabre sin esperar el timeout, y un servidor que responde 429 se atiende con menos conexiones |
 | `fs-utils.test.ts` | 2 | Elegir la raíz de una unidad (p. ej. `E:`) como destino no falla; se crean todas las carpetas que faltan |
 | `update-core.test.ts` | 5 | Comparación de versiones, elección del instalador de la release, descarga verificada por SHA-256 y descarte de una descarga manipulada |
 | `media-compat.test.ts` | 2 | Conversión del audio Opus a AAC para que los reproductores de Windows tengan sonido |

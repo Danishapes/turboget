@@ -14,6 +14,7 @@ import { BatchDownloadModal } from './components/BatchDownloadModal';
 import { SiteGrabberModal } from './components/SiteGrabberModal';
 import { BrowserExtensionModal } from './components/BrowserExtensionModal';
 import { formatBytes, formatDate, formatSpeed, isAudioFormat, isMediaPlatform, mediaBaseName } from './utils/formatters';
+import { playCompleteSound, playErrorSound } from './utils/sounds';
 
 type ConfirmState = { ids: string[]; hasCompleted: boolean } | null;
 
@@ -101,9 +102,11 @@ export const App: React.FC = () => {
       api.onCompleted(({ item, inWindow }) => {
         pendingUpdates.current.delete(item.id);
         upsert(item);
-        if (inWindow) return; // its own progress window shows the result
-        // Read the setting now: it may have been switched off from a progress window.
+        // Read the settings now: they may have been changed from a progress window.
         api.getSettings().then((s) => {
+          // Only the main window plays it, so a download with its own window does not sound twice.
+          if (s.soundOnComplete) playCompleteSound();
+          if (inWindow) return; // its own progress window shows the result
           setShowCompleteDialog(s.showCompleteDialog);
           if (s.showCompleteDialog) setCompleteItem(item);
         });
@@ -112,7 +115,10 @@ export const App: React.FC = () => {
         pendingUpdates.current.delete(id);
         setDownloads((prev) => prev.filter((d) => d.id !== id));
       }),
-      api.onError(() => { /* status event already carries the error item */ }),
+      // The status event already carries the error item; here only the sound.
+      api.onError(() => {
+        api.getSettings().then((s) => s.soundOnComplete && playErrorSound());
+      }),
       api.onClipboardUrlDetected((url) => {
         if (anyDialogOpen.current) return;
         pushDraft({ url });

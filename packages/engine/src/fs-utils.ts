@@ -44,6 +44,21 @@ export async function ensureDir(dir: string): Promise<void> {
   }
 }
 
+/** "name.ext" if free, otherwise the first free "name (n).ext" in the same folder. */
+export function nextFreePath(targetPath: string): string {
+  if (!fs.existsSync(targetPath)) return targetPath;
+  const dir = path.dirname(targetPath);
+  const ext = path.extname(targetPath);
+  const base = path.basename(targetPath, ext);
+  let counter = 1;
+  let candidate = path.join(dir, `${base} (${counter})${ext}`);
+  while (fs.existsSync(candidate)) {
+    counter++;
+    candidate = path.join(dir, `${base} (${counter})${ext}`);
+  }
+  return candidate;
+}
+
 function exists(p: string): Promise<boolean> {
   return fs.promises.access(p).then(() => true, () => false);
 }

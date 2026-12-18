@@ -22,3 +22,6 @@ export * from './engine.ts';
 export * from './net-support.ts';
 export * from './ftp-client.ts';
 export * from './fs-utils.ts';
+export * from './host-limiter.ts';
+export * from './connection-watchdog.ts';
+export * from './media-hosts.ts';

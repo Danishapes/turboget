@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain, nativeImage, screen } from 'electron';
 import * as fs from 'node:fs';
+import { windowBackground } from './theme.ts';
 
 /**
  * One real window per download (like a classic download manager): each can be minimized,
@@ -80,7 +81,7 @@ export function openProgressWindow(id: string): void {
     fullscreenable: false,
     show: false,
     title: 'TurboGet',
-    backgroundColor: '#f0f0f0',
+    backgroundColor: windowBackground(),
     icon: options.iconPath ? nativeImage.createFromPath(options.iconPath) : undefined,
     autoHideMenuBar: true,
     webPreferences: {

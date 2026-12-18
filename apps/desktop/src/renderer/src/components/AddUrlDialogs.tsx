@@ -3,6 +3,7 @@ import type { AddDownloadRequest, DownloadQueue } from '@turboget/shared';
 import { categoryOf, FILE_CATEGORIES, OTHER_CATEGORY, sanitizeFilename } from '@turboget/shared';
 import { Dialog } from './Dialog';
 import { api } from '../api';
+import { IntegrityOptions, parseIntegrity, type IntegrityInput } from './add/IntegrityOptions';
 import {
   formatBytes, hasSingleVideo, isAudioFormat, isMediaPlatform, isPlaylistUrl, looksLikeUrl, MEDIA_FORMATS,
 } from '../utils/formatters';
@@ -132,6 +133,8 @@ export const FileInfoDialog: React.FC<{
   const [queueId, setQueueId] = useState('main');
   const [connections, setConnections] = useState(8);
   const [format, setFormat] = useState(draft.format ?? 'best');
+  const [integrity, setIntegrity] = useState<IntegrityInput>({ hash: '', mirrors: '' });
+  const checks = parseIntegrity(integrity);
   const audio = isAudioFormat(format);
 
   // Playlists: list the videos and let the user pick (like a "download all links" list).
@@ -190,7 +193,7 @@ export const FileInfoDialog: React.FC<{
   const listMode = playlistLink && scope === 'list';
   const canStart = listMode
     ? playlist.state === 'ok' && picked.size > 0
-    : singleAvailable && (filename.trim().length > 0 || media);
+    : singleAvailable && (filename.trim().length > 0 || media) && (media || (!checks.hashError && !checks.mirrorsError));
 
   const submit = (startNow: boolean) => {
     if (!canStart) return;
@@ -225,6 +228,11 @@ export const FileInfoDialog: React.FC<{
         queueId,
         connectionsLimit: connections,
         autoStart: startNow,
+        ...(media ? {} : {
+          hashExpected: checks.hashExpected,
+          hashAlgorithm: checks.hashAlgorithm,
+          mirrors: checks.mirrors.length ? checks.mirrors : undefined,
+        }),
       },
       startNow
     );
@@ -348,7 +356,7 @@ export const FileInfoDialog: React.FC<{
                   <button className="btn" onClick={() => setPicked(new Set())}>Ninguno</button>
                 </span>
               </div>
-              <div style={{ maxHeight: 180, overflowY: 'auto', border: '1px solid var(--border-subtle)', background: '#fff', marginBottom: 6 }}>
+              <div style={{ maxHeight: 180, overflowY: 'auto', border: '1px solid var(--border-subtle)', background: 'var(--bg-field)', marginBottom: 6 }}>
                 {playlist.entries.map((e, i) => (
                   <label key={e.id} className="check" style={{ margin: 0, padding: '2px 6px' }}>
                     <input
@@ -396,6 +404,8 @@ export const FileInfoDialog: React.FC<{
         )}
       </div>
       )}
+
+      {!listMode && !media && <IntegrityOptions value={integrity} onChange={setIntegrity} />}
     </Dialog>
   );
 };

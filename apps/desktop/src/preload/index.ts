@@ -23,9 +23,14 @@ export interface AppSettings {
   showCompleteDialog: boolean;
   startWithWindows: boolean;
   closeToTray: boolean;
-  theme: 'light' | 'dark';
+  theme: 'light' | 'dark' | 'system';
   proxyMode: 'none' | 'system' | 'manual';
   proxyUrl: string;
+  /** Max connections to one server across all downloads (0 = no cap). */
+  maxConnectionsPerServer: number;
+  soundOnComplete: boolean;
+  runAfterDownload: boolean;
+  afterDownloadCommand: string;
   categoryFolders?: Record<string, string>;
 }
 

@@ -6,9 +6,21 @@ export interface InternalSegment {
   end: number;
   current: number;
   status: 'pending' | 'downloading' | 'completed' | 'error';
+  /** Smoothed speed of the connection working on this segment. */
   speedBps: number;
   bytesDownloadedInWindow: number;
+  /** When the current connection started receiving (ms); unset while it connects. */
+  openedAt?: number;
+  /** Last time data arrived for this segment (ms). */
+  lastDataAt?: number;
+  /** Times its connection was dropped and reopened for being stuck or far too slow. */
+  restarts?: number;
+  /** The worker must drop this connection and open a fresh one. */
+  restartRequested?: boolean;
 }
+
+/** Weight of the newest sample in the smoothed speed (250 ms ticks: about one second of memory). */
+const SPEED_SMOOTHING = 0.25;
 
 export class DynamicSegmenter {
   public segments: InternalSegment[] = [];
@@ -101,38 +113,61 @@ export class DynamicSegmenter {
     return this.segments.every((s) => s.status === 'completed' || s.current > s.end);
   }
 
+  /** Turns the bytes counted since the last call into a smoothed speed for each segment. */
+  updateSpeeds(elapsedMs: number): void {
+    for (const s of this.segments) {
+      const instant = elapsedMs > 0 ? (s.bytesDownloadedInWindow * 1000) / elapsedMs : 0;
+      s.speedBps = s.status === 'downloading' ? Math.round(s.speedBps * (1 - SPEED_SMOOTHING) + instant * SPEED_SMOOTHING) : 0;
+      s.bytesDownloadedInWindow = 0;
+    }
+  }
+
+  /** Average speed of the active connections other than `except` that are already receiving data. */
+  private averageSpeed(except?: InternalSegment): number {
+    const speeds = this.segments
+      .filter((s) => s !== except && s.status === 'downloading' && s.speedBps > 0)
+      .map((s) => s.speedBps);
+    return speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : 0;
+  }
+
   /**
-   * Dynamic Segment Splitting:
-   * When a connection is idle, finds the active segment with the largest remaining unfinished span.
-   * If the remaining span >= 2 * minSplitSize, splits it in half and returns the new segment.
+   * Dynamic Segment Splitting, called when a connection runs out of work.
+   * Helps the segment that will take longest to finish (remaining bytes / its speed), not just
+   * the biggest one: a slow connection with less left is often the real bottleneck.
+   * The rest is shared so both connections should finish at the same time: a slow one keeps
+   * only a small part and the new connection takes the bulk.
    */
   trySplitSlowestSegment(): InternalSegment | null {
     let candidate: InternalSegment | null = null;
-    let maxRemaining = 0;
+    let worstSeconds = -1;
+    const overall = this.averageSpeed();
 
     for (const seg of this.segments) {
-      if (seg.status === 'downloading') {
-        const remaining = seg.end - seg.current;
-        if (remaining > maxRemaining) {
-          maxRemaining = remaining;
-          candidate = seg;
-        }
+      if (seg.status !== 'downloading') continue;
+      const remaining = seg.end - seg.current + 1;
+      if (remaining < this.minSplitSize * 2) continue; // too little left to justify a new connection
+      // A connection that has not received anything yet is assumed to be average.
+      const speed = seg.speedBps > 0 ? seg.speedBps : overall > 0 ? overall : 1;
+      const seconds = remaining / speed;
+      if (seconds > worstSeconds) {
+        worstSeconds = seconds;
+        candidate = seg;
       }
     }
 
-    if (!candidate || maxRemaining < this.minSplitSize * 2) {
-      return null; // Not enough remaining bytes to justify a split
-    }
+    if (!candidate) return null;
 
-    // Split in half
-    const half = Math.floor(maxRemaining / 2);
+    const remaining = candidate.end - candidate.current + 1;
+    const others = this.averageSpeed(candidate);
+    const own = candidate.speedBps > 0 ? candidate.speedBps : others; // no data yet: assume average
+    const helper = others || own; // the new connection should run like the others
+    let keep = own > 0 && helper > 0 ? Math.floor((remaining * own) / (own + helper)) : Math.floor(remaining / 2);
+    keep = Math.min(Math.max(keep, this.minSplitSize), remaining - this.minSplitSize);
+
     const originalEnd = candidate.end;
-    const splitPoint = candidate.current + half;
-
-    // Adjust candidate's end
+    const splitPoint = candidate.current + keep - 1; // last byte the current connection keeps
     candidate.end = splitPoint;
 
-    // Create new segment
     const newSegment: InternalSegment = {
       index: this.segments.length,
       start: splitPoint + 1,

@@ -2,6 +2,21 @@
 
 Cambios importantes de TurboGet, del más reciente al más antiguo.
 
+## 2026-12-17 — TurboGet 1.2.0: conexiones más listas, antivirus, hash y tema oscuro
+
+### Nuevo
+- **Reparto más inteligente entre conexiones.** Cuando una conexión termina su parte, ayuda a la que más va a tardar en acabar (lo que le falta dividido entre su velocidad), no solo a la que tiene más bytes pendientes. Y reparte en proporción: si la conexión que ayuda es lenta, la nueva se queda con casi todo el trozo, así las dos terminan a la vez y el final de la descarga no espera a una conexión que se arrastra.
+- **Conexiones atascadas o muy lentas se reabren solas.** Si una conexión pasa 12 s sin recibir datos, o va cinco veces más lenta que la mediana de las demás durante 8 s, se cierra y se abre otra (como mucho 3 veces por trozo, y nunca con un límite de velocidad activo). Antes había que esperar los 25 s del tiempo de espera de la red.
+- **Límite de conexiones por servidor** (Opciones → Conexión, 16 por defecto). Suma todas las descargas al mismo servidor, para que subir a 24 o 32 conexiones no provoque cortes ni bloqueos. Y si un servidor rechaza conexiones extra con HTTP 429 o 503 mientras las demás siguen recibiendo, esa conexión se retira en vez de insistir.
+- **Antivirus o comando tras cada descarga** (Opciones → Al terminar), con `%FILE%`, `%DIR%` y `%NAME%`. Botón para usar Microsoft Defender en Windows (ClamAV en Linux). Si el comando termina con error, como hace un antivirus al encontrar una amenaza, aparece un aviso.
+- **Hash y servidores espejo al añadir una descarga.** En "Información de la descarga", la sección *Verificación y servidores espejo* acepta un MD5, SHA-1 o SHA-256 (el tipo se detecta por la longitud) y una lista de espejos. Si el hash no coincide, la descarga queda con error; si coincide, el aviso de completado lo confirma.
+- **Tema oscuro** (Opciones → General → Tema: Claro, Oscuro o Según el sistema). Cambia la ventana principal y todas las ventanas de progreso a la vez.
+- **Sonido al terminar o fallar una descarga** (Opciones → Al terminar), con botón para probarlo. Se genera con Web Audio, sin archivos de sonido.
+
+### Cambiado
+- El bucle de conexiones salió de `download-task.ts` a su propio módulo (`segment-workers.ts`), con el vigilante (`connection-watchdog.ts`) y el límite por servidor (`host-limiter.ts`) aparte. `download-task.ts` baja de 932 a ~840 líneas.
+- La velocidad de cada conexión se suaviza (media móvil de ~1 s) en lugar de medirse en ventanas sueltas de 250 ms.
+
 ## 2026-12-09 — TurboGet 1.1.0: actualizaciones automáticas
 
 ### Nuevo

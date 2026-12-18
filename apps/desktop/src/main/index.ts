@@ -11,6 +11,9 @@ import type { AddDownloadRequest, DownloadItem } from '@turboget/shared';
 import { DesktopIpcServer } from './ipc-server.ts';
 import { setupUpdater, installOnQuit } from './updater.ts';
 import { setupProgressWindows, hasProgressWindow, focusProgressWindow, closeProgressWindow, forwardToProgressWindow } from './progress-windows.ts';
+import { applyTheme, windowBackground } from './theme.ts';
+import type { ThemeSetting } from './theme.ts';
+import { runAfterDownloadCommand } from './after-download.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,9 +29,15 @@ interface AppSettings {
   showCompleteDialog: boolean;
   startWithWindows: boolean;
   closeToTray: boolean;
-  theme: 'light' | 'dark';
+  theme: ThemeSetting;
   proxyMode: 'none' | 'system' | 'manual';
   proxyUrl: string;
+  /** Max connections to one server across all downloads (0 = no cap). */
+  maxConnectionsPerServer: number;
+  soundOnComplete: boolean;
+  runAfterDownload: boolean;
+  /** Run on every finished file, e.g. an antivirus scan with %FILE%. */
+  afterDownloadCommand: string;
 }
 
 /** Downloads are saved into one folder per category under the main download folder. */
@@ -84,6 +93,10 @@ function loadSettings(): AppSettings {
     theme: 'light',
     proxyMode: 'system',
     proxyUrl: '',
+    maxConnectionsPerServer: 16,
+    soundOnComplete: true,
+    runAfterDownload: false,
+    afterDownloadCommand: '',
   };
   try {
     const saved = JSON.parse(fs.readFileSync(settingsFile(), 'utf-8'));
@@ -194,7 +207,7 @@ function createWindow(): BrowserWindow {
     height: 680,
     minWidth: 820,
     minHeight: 480,
-    backgroundColor: '#ffffff',
+    backgroundColor: windowBackground(),
     title: 'TurboGet',
     icon: icon ? nativeImage.createFromPath(icon) : undefined,
     autoHideMenuBar: true,
@@ -376,6 +389,7 @@ function setupEngine(): DownloadEngine {
     defaultConnections: settings.defaultConnections,
     globalSpeedLimitBps: settings.globalSpeedLimitBps,
     maxConcurrentDownloads: settings.maxConcurrent,
+    maxConnectionsPerServer: settings.maxConnectionsPerServer,
     storePath: path.join(app.getPath('userData'), 'downloads.json'),
   });
 
@@ -394,6 +408,7 @@ function setupEngine(): DownloadEngine {
     const inWindow = hasProgressWindow(data.id);
     send('turboget:completed', { ...data, inWindow });
     forwardToProgressWindow('turboget:completed', data.id, { ...data, inWindow });
+    if (settings.runAfterDownload) void runAfterDownloadCommand(settings.afterDownloadCommand, data.savePath, writeLog);
     const hidden = !mainWindow || !mainWindow.isVisible() || mainWindow.isMinimized() || !mainWindow.isFocused();
     if (hidden && Notification.isSupported()) {
       const n = new Notification({ title: 'Descarga completada', body: path.basename(data.savePath) });
@@ -431,6 +446,8 @@ function applySettings(eng: DownloadEngine, next: Partial<AppSettings>) {
   eng.maxConcurrentDownloads = Math.max(1, settings.maxConcurrent);
   eng.options.defaultSaveDirectory = settings.saveDirectory;
   if (next.globalSpeedLimitBps !== undefined) eng.setGlobalSpeedLimit(settings.globalSpeedLimitBps);
+  eng.setMaxConnectionsPerServer(settings.maxConnectionsPerServer);
+  if (next.theme !== undefined) applyTheme(settings.theme);
   if (next.startWithWindows !== undefined && app.isPackaged) {
     if (process.platform === 'linux') setLinuxAutostart(settings.startWithWindows);
     else app.setLoginItemSettings({ openAtLogin: settings.startWithWindows, args: ['--hidden'] });
@@ -699,6 +716,7 @@ if (!gotTheLock) {
 
   app.whenReady().then(async () => {
     settings = loadSettings();
+    applyTheme(settings.theme);
     applyProxy();
     // Linux: keep every browser's host manifest pointing at this install, so browsers
     // installed after TurboGet (or a moved install folder) work without re-registering.

@@ -39,8 +39,8 @@ export const Toolbar: React.FC<ToolbarProps> = (p) => (
     <Btn icon={<Square size={22} color="#d03a2c" fill="#d03a2c" />} label="Detener" onClick={p.onStop} disabled={!p.canStop} />
     <Btn icon={<OctagonX size={24} color="#d03a2c" />} label="Detener todo" onClick={p.onStopAll} />
     <div className="tool-sep" />
-    <Btn icon={<Trash2 size={24} color="#555" />} label="Eliminar" onClick={p.onDelete} disabled={!p.hasSelection} />
-    <Btn icon={<ListX size={24} color="#555" />} label="Elim. completadas" onClick={p.onDeleteCompleted} />
+    <Btn icon={<Trash2 size={24} style={{ color: 'var(--icon-neutral)' }} />} label="Eliminar" onClick={p.onDelete} disabled={!p.hasSelection} />
+    <Btn icon={<ListX size={24} style={{ color: 'var(--icon-neutral)' }} />} label="Elim. completadas" onClick={p.onDeleteCompleted} />
     <div className="tool-sep" />
     <Btn icon={<Settings size={24} color="#4a6b8f" />} label="Opciones" onClick={p.onOptions} />
     <Btn icon={<Clock size={24} color="#4a6b8f" />} label="Programador" onClick={p.onScheduler} />

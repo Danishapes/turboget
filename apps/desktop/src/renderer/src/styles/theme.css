@@ -1,5 +1,11 @@
-/* Classic Windows desktop look. The same variable names are used by the legacy modals. */
+/*
+ * Classic Windows desktop look. The same variable names are used by the legacy modals.
+ * Dark mode follows prefers-color-scheme, which Electron sets from Opciones > General > Tema
+ * (nativeTheme.themeSource), so every window switches together.
+ */
 :root {
+  color-scheme: light;
+
   --bg-primary: #ffffff;
   --bg-secondary: #f5f5f5;
   --bg-sidebar: #ffffff;
@@ -45,4 +51,119 @@
   --seg-done: #2e8b3d;
   --seg-active: #3a8fe0;
   --seg-bg: #e4e4e4;
+
+  /* Fields, buttons and window chrome */
+  --bg-field: #ffffff;
+  --bg-field-readonly: #f4f4f4;
+  --field-border: #8c8c8c;
+  --btn-bg: linear-gradient(#fafafa, #e4e4e4);
+  --btn-hover-bg: linear-gradient(#f0f7fd, #d3e8fa);
+  --btn-active-bg: #c2dcf3;
+  --btn-primary-bg: linear-gradient(#f4f9fe, #d6e9fa);
+  --btn-primary-text: #002b55;
+  --danger-text: #a01010;
+  --danger-border: #b04040;
+  --focus-outline: #000000;
+  --hover-border: #7eb4ea;
+  --overlay: rgba(0, 0, 0, 0.25);
+  --title-bg: linear-gradient(#5b9bd5, #3d7dbd);
+  --dialog-border: #4a6b8f;
+  --modal-border: #5a5a5a;
+  --menubar-bg: #f9f9f9;
+  --menu-bg: #fcfcfc;
+  --menu-border: #9a9a9a;
+  --menu-disabled: #9a9a9a;
+  --panel-bg: #ffffff;
+  --grid-header-bg: linear-gradient(#ffffff, #ebebeb);
+  --row-border: #f1f1f1;
+  --row-hover: #f4f9fe;
+  --row-selected-hover: #bfe0fa;
+  --progress-track: #e6e6e6;
+  --progress-border: #b5b5b5;
+  --statusbar-bg: #f0f0f0;
+  --seg-border: #9a9a9a;
+  --big-progress-border: #7a7a7a;
+  --th-bg: #f0f0f0;
+  --scroll-track: #f0f0f0;
+  --scroll-thumb: #c1c1c1;
+  --scroll-thumb-hover: #a0a0a0;
+  --icon-neutral: #555555;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --bg-primary: #1f1f1f;
+    --bg-secondary: #262626;
+    --bg-sidebar: #1e1e1e;
+    --bg-card: #2b2b2b;
+    --bg-hover: #2f3d4c;
+    --bg-active: #284a6b;
+    --bg-chrome: #252526;
+    --bg-toolbar: linear-gradient(#333333, #2a2a2a);
+    --border-subtle: #3c3c3c;
+    --border-strong: #555555;
+    --border-accent: rgba(90, 160, 230, 0.45);
+
+    --accent: #4c9be8;
+    --accent-hover: #6aaeee;
+    --accent-light: rgba(76, 155, 232, 0.18);
+
+    --status-downloading: #4cc46e;
+    --status-completed: #e6e6e6;
+    --status-paused: #e0b341;
+    --status-error: #ff6b5e;
+    --status-queued: #b39dfa;
+
+    --text-main: #e6e6e6;
+    --text-muted: #b0b0b0;
+    --text-dim: #858585;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.55);
+    --shadow-lg: 0 6px 24px rgba(0, 0, 0, 0.6);
+
+    --bg-tertiary: #333333;
+
+    --seg-done: #3aa552;
+    --seg-active: #4c9be8;
+    --seg-bg: #3a3a3a;
+
+    --bg-field: #1b1b1b;
+    --bg-field-readonly: #262626;
+    --field-border: #5c5c5c;
+    --btn-bg: linear-gradient(#3a3a3a, #303030);
+    --btn-hover-bg: linear-gradient(#34465a, #2c3d50);
+    --btn-active-bg: #284a6b;
+    --btn-primary-bg: linear-gradient(#2f4b69, #26405c);
+    --btn-primary-text: #e8f2ff;
+    --danger-text: #ff8a80;
+    --danger-border: #b85450;
+    --focus-outline: #dddddd;
+    --hover-border: #4c7fb0;
+    --overlay: rgba(0, 0, 0, 0.5);
+    --title-bg: linear-gradient(#2f5f8f, #244d76);
+    --dialog-border: #3d5f82;
+    --modal-border: #444444;
+    --menubar-bg: #2b2b2b;
+    --menu-bg: #2b2b2b;
+    --menu-border: #4a4a4a;
+    --menu-disabled: #6a6a6a;
+    --panel-bg: #1e1e1e;
+    --grid-header-bg: linear-gradient(#2d2d2d, #262626);
+    --row-border: #2a2a2a;
+    --row-hover: #2a3440;
+    --row-selected-hover: #2f5578;
+    --progress-track: #333333;
+    --progress-border: #555555;
+    --statusbar-bg: #252526;
+    --seg-border: #555555;
+    --big-progress-border: #555555;
+    --th-bg: #2b2b2b;
+    --scroll-track: #252526;
+    --scroll-thumb: #4a4a4a;
+    --scroll-thumb-hover: #5a5a5a;
+    --icon-neutral: #b0b0b0;
+  }
 }

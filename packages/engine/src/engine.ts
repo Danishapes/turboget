@@ -6,6 +6,7 @@ import { DownloadTask } from './download-task.ts';
 import { ensureDirSync } from './fs-utils.ts';
 import type { DownloadTaskOptions } from './download-task.ts';
 import { RateLimiter } from './rate-limiter.ts';
+import { HostConnectionLimiter } from './host-limiter.ts';
 import { QueueManager } from './queue-manager.ts';
 import { Scheduler } from './scheduler.ts';
 import { DownloadStore } from './store.ts';
@@ -18,6 +19,8 @@ export interface EngineOptions {
   globalSpeedLimitBps?: number;
   /** Max simultaneous downloads across all queues. */
   maxConcurrentDownloads?: number;
+  /** Max open connections to one server, summing every download (0 = no cap). */
+  maxConnectionsPerServer?: number;
   /** JSON file where downloads and queues survive restarts. */
   storePath?: string;
 }
@@ -33,6 +36,7 @@ export class DownloadEngine extends EventEmitter {
   /** Tasks that should start by themselves as soon as a slot is free. */
   private autoStart = new Set<string>();
   private globalRateLimiter: RateLimiter;
+  private hostLimiter: HostConnectionLimiter;
   private store: DownloadStore | null;
   public maxConcurrentDownloads: number;
   public defaultConnections: number;
@@ -41,6 +45,7 @@ export class DownloadEngine extends EventEmitter {
     super();
     this.options = options;
     this.globalRateLimiter = new RateLimiter(options.globalSpeedLimitBps ?? 0);
+    this.hostLimiter = new HostConnectionLimiter(options.maxConnectionsPerServer ?? 0);
     this.maxConcurrentDownloads = options.maxConcurrentDownloads ?? 5;
     this.defaultConnections = options.defaultConnections ?? 8;
     this.queueManager = new QueueManager();
@@ -140,6 +145,7 @@ export class DownloadEngine extends EventEmitter {
         connectionsLimit: d.connectionsLimit,
         speedLimitBps: d.speedLimitBps,
         globalRateLimiter: this.globalRateLimiter,
+        hostLimiter: this.hostLimiter,
         headers: d.headers,
         format: d.format,
         auth: d.auth,
@@ -181,6 +187,15 @@ export class DownloadEngine extends EventEmitter {
 
   public getGlobalSpeedLimit(): number {
     return this.globalRateLimiter.getLimit();
+  }
+
+  /** Caps the connections to one server across all downloads (0 = no cap). Applies at once. */
+  public setMaxConnectionsPerServer(n: number): void {
+    this.hostLimiter.setLimit(n);
+  }
+
+  public getMaxConnectionsPerServer(): number {
+    return this.hostLimiter.getLimit();
   }
 
   // --- Task lifecycle ---
@@ -238,6 +253,7 @@ export class DownloadEngine extends EventEmitter {
       connectionsLimit: request.connectionsLimit ?? this.defaultConnections,
       speedLimitBps: request.speedLimitBps ?? 0,
       globalRateLimiter: this.globalRateLimiter,
+      hostLimiter: this.hostLimiter,
       headers: Object.keys(mergedHeaders).length > 0 ? mergedHeaders : undefined,
       format: request.format,
       auth: request.auth,

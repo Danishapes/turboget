@@ -15,6 +15,11 @@ import { RateLimiter } from './rate-limiter.ts';
 import { FileHasher } from './hasher.ts';
 import { YtDlpAdapter } from './ytdlp-adapter.ts';
 import { ftpProbe, ftpOpenStream } from './ftp-client.ts';
+import type { HostConnectionLimiter } from './host-limiter.ts';
+import { SegmentWorkerPool } from './segment-workers.ts';
+import type { WatchdogOptions } from './connection-watchdog.ts';
+import { isMediaPlatformUrl } from './media-hosts.ts';
+import { nextFreePath } from './fs-utils.ts';
 
 /** State coming back from the persistent store when the app restarts. */
 export interface RestoredTaskState {
@@ -43,6 +48,10 @@ export interface DownloadTaskOptions {
   connectionsLimit?: number;
   speedLimitBps?: number;
   globalRateLimiter?: RateLimiter;
+  /** Shared cap on connections per server, across all downloads. */
+  hostLimiter?: HostConnectionLimiter;
+  /** Thresholds for reopening stuck/slow connections (tests use short ones). */
+  watchdog?: WatchdogOptions;
   headers?: Record<string, string>;
   format?: string;
   auth?: {
@@ -59,8 +68,6 @@ export interface DownloadTaskOptions {
   initialStatus?: DownloadStatus;
   restored?: RestoredTaskState;
 }
-
-const SEGMENT_MAX_FAILURES = 8;
 
 export class DownloadTask extends EventEmitter {
   public readonly options: DownloadTaskOptions;
@@ -94,7 +101,11 @@ export class DownloadTask extends EventEmitter {
   private diskWriter: DiskWriter | null = null;
   private taskRateLimiter: RateLimiter;
   private globalRateLimiter?: RateLimiter;
+  private hostLimiter?: HostConnectionLimiter;
   private abortController: AbortController | null = null;
+  /** Connections of the running multi-connection download (null otherwise). */
+  private workerPool: SegmentWorkerPool | null = null;
+  private lastTick = 0;
   private headers: Record<string, string>;
   private auth?: DownloadTaskOptions['auth'];
   private onDuplicate: 'rename' | 'overwrite' | 'skip';
@@ -125,6 +136,7 @@ export class DownloadTask extends EventEmitter {
     this.speedLimitBps = options.speedLimitBps ?? 0;
     this.taskRateLimiter = new RateLimiter(this.speedLimitBps);
     this.globalRateLimiter = options.globalRateLimiter;
+    this.hostLimiter = options.hostLimiter;
     this.headers = options.headers ?? {};
     this.auth = options.auth;
     this.onDuplicate = options.onDuplicate ?? 'rename';
@@ -156,58 +168,15 @@ export class DownloadTask extends EventEmitter {
    * Identifies whether the given URL belongs to a media streaming platform (YouTube, TikTok, Vimeo, etc.)
    */
   public static isMediaPlatformUrl(url: string): boolean {
-    if (!url) return false;
-    try {
-      const parsed = new URL(url);
-      const host = parsed.hostname.toLowerCase();
-      const mediaDomains = [
-        'youtube.com',
-        'youtu.be',
-        'vimeo.com',
-        'tiktok.com',
-        'twitter.com',
-        'x.com',
-        'instagram.com',
-        'facebook.com',
-        'fb.watch',
-        'twitch.tv',
-        'kick.com',
-        'dailymotion.com',
-        'rumble.com',
-        'streamable.com',
-        'soundcloud.com',
-        'bilibili.com',
-        'threads.net',
-        'threads.com',
-        'reddit.com',
-        'redd.it',
-        'bsky.app',
-      ];
-      return mediaDomains.some((d) => host === d || host.endsWith('.' + d));
-    } catch {
-      return false;
-    }
+    return isMediaPlatformUrl(url);
   }
 
   /** Picks a free "name (n).ext" path when the target already exists. */
   private resolveDuplicateFilename(targetPath: string): string {
-    if (!fs.existsSync(targetPath) || this.onDuplicate === 'overwrite') {
-      return targetPath;
-    }
-
-    const dir = path.dirname(targetPath);
-    const ext = path.extname(targetPath);
-    const base = path.basename(targetPath, ext);
-
-    let counter = 1;
-    let newPath = path.join(dir, `${base} (${counter})${ext}`);
-    while (fs.existsSync(newPath)) {
-      counter++;
-      newPath = path.join(dir, `${base} (${counter})${ext}`);
-    }
-
-    this.filename = path.basename(newPath);
-    return newPath;
+    if (this.onDuplicate === 'overwrite') return targetPath;
+    const free = nextFreePath(targetPath);
+    this.filename = path.basename(free);
+    return free;
   }
 
   /** Refreshes the download URL for expired dynamic/authenticated links. */
@@ -638,14 +607,15 @@ export class DownloadTask extends EventEmitter {
   }
 
   /** Opens the byte stream for HTTP(S) or FTP sources. */
-  private openStream(start: number, end?: number): Promise<{ stream: NodeJS.ReadableStream }> {
+  private openStream(start: number, end?: number, signal?: AbortSignal): Promise<{ stream: NodeJS.ReadableStream }> {
+    const sig = signal ?? this.abortController?.signal;
     if (this.isFtp()) {
-      return ftpOpenStream(this.url, start, { auth: this.auth, signal: this.abortController?.signal });
+      return ftpOpenStream(this.url, start, { auth: this.auth, signal: sig });
     }
     return HttpClient.requestRangeStream(this.url, start, end, {
       headers: this.headers,
       auth: this.auth,
-      signal: this.abortController?.signal,
+      signal: sig,
     });
   }
 
@@ -720,95 +690,38 @@ export class DownloadTask extends EventEmitter {
     }
   }
 
-  /** Multi-connection segmented pipeline with dynamic rebalancing. */
+  /** Multi-connection segmented pipeline with dynamic rebalancing (see segment-workers.ts). */
   private async downloadMultiConnection(): Promise<void> {
     const pending = this.segmenter!.segments.filter((s) => s.status !== 'completed').length;
     const poolSize = Math.max(1, Math.min(this.isFtp() ? 1 : this.connectionsLimit, pending));
 
-    // Workers never throw; failures are recorded in this.fatalError.
-    const workers: Array<Promise<void>> = [];
-    for (let i = 0; i < poolSize; i++) {
-      workers.push(this.spawnWorker());
+    const pool = new SegmentWorkerPool({
+      segmenter: this.segmenter!,
+      hostLimiter: this.hostLimiter,
+      watchdog: this.options.watchdog,
+      currentUrl: () => this.url,
+      isStopping: () => this.isShuttingDown,
+      taskSignal: () => this.abortController?.signal,
+      openStream: (start, end, signal) => this.openStream(start, end, signal),
+      write: async (chunk, offset) => {
+        await this.diskWriter!.writeChunk(chunk, offset);
+      },
+      applyRateLimits: (bytes) => this.applyRateLimits(bytes),
+      isRateLimited: () => this.taskRateLimiter.getLimit() > 0 || (this.globalRateLimiter?.getLimit() ?? 0) > 0,
+      sleep: (ms) => this.sleep(ms),
+      onRetry: (attempt, maxRetries) => {
+        this.retryCount = Math.max(this.retryCount, attempt);
+        this.emit('retrying', { attempt, maxRetries, backoffMs: 0 });
+      },
+      emit: (event, data) => this.emit(event, data),
+    });
+    this.workerPool = pool;
+    try {
+      await pool.run(poolSize);
+    } finally {
+      this.workerPool = null;
     }
-    await Promise.all(workers);
-  }
-
-  /** One connection worker. Retries its own segment on transient errors. */
-  private async spawnWorker(): Promise<void> {
-    let failures = 0;
-
-    while (!this.isShuttingDown && !this.fatalError) {
-      let seg = this.segmenter!.segments.find((s) => s.status === 'pending');
-
-      if (!seg) {
-        seg = this.segmenter!.trySplitSlowestSegment() ?? undefined;
-        if (seg) this.emit('segment_split', { newSegmentIndex: seg.index });
-      }
-      if (!seg) break;
-
-      seg.status = 'downloading';
-      const startCurrent = seg.current;
-
-      try {
-        const { stream } = await this.openStream(seg.current, seg.end);
-
-        for await (const chunk of stream) {
-          if (this.isShuttingDown) break;
-          const buf = chunk as Buffer;
-
-          await this.applyRateLimits(buf.length);
-          if (this.isShuttingDown) break;
-
-          // Never write past this segment's end: a neighbour owns those bytes.
-          const room = seg.end - seg.current + 1;
-          const slice = buf.length > room ? buf.subarray(0, Math.max(0, room)) : buf;
-          if (slice.length > 0) {
-            await this.diskWriter!.writeChunk(slice, seg.current);
-            seg.current += slice.length;
-            seg.bytesDownloadedInWindow += slice.length;
-          }
-          if (seg.current > seg.end) break;
-        }
-
-        if (this.isShuttingDown) {
-          seg.status = 'pending';
-          break;
-        }
-
-        if (seg.current > seg.end) {
-          seg.status = 'completed';
-          failures = 0;
-          continue;
-        }
-
-        // Stream ended early without an error: treat as a transient failure.
-        seg.status = 'pending';
-        if (seg.current === startCurrent) failures++;
-        else failures = 0;
-        if (failures > SEGMENT_MAX_FAILURES) {
-          this.fatalError = new Error('El servidor cerró la conexión repetidamente sin enviar datos');
-          break;
-        }
-        await this.sleep(Math.min(5000, 300 * Math.pow(2, failures)));
-      } catch (err: unknown) {
-        seg.status = 'pending';
-        if (this.isShuttingDown) break;
-
-        if (err instanceof HttpStatusError && err.fatal) {
-          this.fatalError = err;
-          break;
-        }
-        if (seg.current > startCurrent) failures = 0;
-        failures++;
-        this.retryCount = Math.max(this.retryCount, failures);
-        if (failures > SEGMENT_MAX_FAILURES) {
-          this.fatalError = err as Error;
-          break;
-        }
-        this.emit('retrying', { attempt: failures, maxRetries: SEGMENT_MAX_FAILURES, backoffMs: 0 });
-        await this.sleep(Math.min(8000, 400 * Math.pow(2, failures - 1)) + Math.random() * 200);
-      }
-    }
+    if (pool.fatalError) this.fatalError = pool.fatalError;
   }
 
   /** Applies both task-level and global rate limits to a chunk. */
@@ -849,6 +762,7 @@ export class DownloadTask extends EventEmitter {
     this.stopProgressTracking();
     this.speedSamples = [];
     this.lastStateSave = Date.now();
+    this.lastTick = Date.now();
     this.progressTimer = setInterval(() => {
       if (this.isShuttingDown || !this.segmenter) return;
 
@@ -872,10 +786,9 @@ export class DownloadTask extends EventEmitter {
       const remainingBytes = Math.max(0, this.totalBytes - this.downloadedBytes);
       this.etaSeconds = this.speedBps > 0 && this.totalBytes > 0 ? Math.ceil(remainingBytes / this.speedBps) : 0;
 
-      for (const seg of this.segmenter.segments) {
-        seg.speedBps = seg.bytesDownloadedInWindow * 4; // 250 ms window -> bytes/s
-        seg.bytesDownloadedInWindow = 0;
-      }
+      this.segmenter.updateSpeeds(now - this.lastTick);
+      this.lastTick = now;
+      this.workerPool?.tick(now);
 
       if (now - this.lastStateSave >= 3000) {
         this.lastStateSave = now;

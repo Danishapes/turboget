@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Dialog } from './Dialog';
 import { api } from '../api';
 import type { AppSettings } from '../../../preload/index';
+import { AfterDownloadTab } from './options/AfterDownloadTab';
 
-type Tab = 'general' | 'save' | 'connection' | 'proxy';
+type Tab = 'general' | 'save' | 'connection' | 'finish' | 'proxy';
 
 export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ onClose, onSaved }) => {
   const [tab, setTab] = useState<Tab>('general');
@@ -59,6 +60,7 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
         <button className={'tab' + (tab === 'general' ? ' active' : '')} onClick={() => setTab('general')}>General</button>
         <button className={'tab' + (tab === 'save' ? ' active' : '')} onClick={() => setTab('save')}>Guardar en</button>
         <button className={'tab' + (tab === 'connection' ? ' active' : '')} onClick={() => setTab('connection')}>Conexión</button>
+        <button className={'tab' + (tab === 'finish' ? ' active' : '')} onClick={() => setTab('finish')}>Al terminar</button>
         <button className={'tab' + (tab === 'proxy' ? ' active' : '')} onClick={() => setTab('proxy')}>Proxy</button>
       </div>
       <div className="tab-panel" style={{ margin: '0 -4px', minHeight: 250 }}>
@@ -72,6 +74,14 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
               k="startWithWindows"
               label={api.platform === 'win32' ? 'Iniciar TurboGet al arrancar Windows' : 'Iniciar TurboGet al iniciar sesión'}
             />
+            <div className="form-row" style={{ marginTop: 8 }}>
+              <label style={{ width: 80 }}>Tema:</label>
+              <select className="field" style={{ width: 170 }} value={s.theme} onChange={(e) => set('theme', e.target.value as AppSettings['theme'])}>
+                <option value="light">Claro</option>
+                <option value="dark">Oscuro</option>
+                <option value="system">Según el sistema</option>
+              </select>
+            </div>
           </>
         )}
         {tab === 'save' && (
@@ -101,6 +111,17 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
                 {[1, 2, 3, 4, 5, 6, 8, 10, 16].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </div>
+            <div className="form-row">
+              <label style={{ width: 220 }}>Conexiones máximas por servidor:</label>
+              <select className="field" style={{ width: 80 }} value={s.maxConnectionsPerServer} onChange={(e) => set('maxConnectionsPerServer', Number(e.target.value))}>
+                {[4, 8, 12, 16, 24, 32].map((n) => <option key={n} value={n}>{n}</option>)}
+                <option value={0}>Sin límite</option>
+              </select>
+            </div>
+            <p className="hint" style={{ marginBottom: 8 }}>
+              Suma las conexiones de todas las descargas al mismo servidor. Muchos servidores cortan o bloquean a quien
+              abre demasiadas a la vez; con 16 se descarga rápido sin ese riesgo.
+            </p>
             <label className="check">
               <input type="checkbox" checked={limitOn} onChange={(e) => setLimitOn(e.target.checked)} />
               Limitar la velocidad total de descarga
@@ -112,6 +133,7 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
             </div>
           </>
         )}
+        {tab === 'finish' && <AfterDownloadTab s={s} set={set} />}
         {tab === 'proxy' && (
           <>
             {([['none', 'Conexión directa (sin proxy)'], ['system', api.platform === 'win32' ? 'Usar el proxy de Windows / del sistema' : 'Usar el proxy del sistema (variables http_proxy / https_proxy)'], ['manual', 'Configuración manual']] as const).map(([mode, label]) => (
