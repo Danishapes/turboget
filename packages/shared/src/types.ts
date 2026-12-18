@@ -123,4 +123,6 @@ export interface AddDownloadRequest {
   description?: string;
   format?: string;
   headers?: Record<string, string>;
+  /** A file with the same name already exists: save as "name (1).ext" (default) or replace it. */
+  onDuplicate?: 'rename' | 'overwrite';
 }

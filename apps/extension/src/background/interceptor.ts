@@ -36,6 +36,10 @@ export class DownloadInterceptor {
     'bin',
   ];
   public excludedDomains: string[] = [];
+  /** Smaller downloads stay in the browser (0 = take any size). */
+  public minSizeKb = 0;
+  /** Alt+click on a link: the next download (within a few seconds) stays in the browser. */
+  private skipUntil = 0;
   private readonly nativeClient: NativeMessagingClient;
 
   constructor(nativeClient: NativeMessagingClient) {
@@ -46,11 +50,17 @@ export class DownloadInterceptor {
   }
 
   private loadSettings(): void {
-    chrome.storage.sync.get(['turboget_enabled', 'turboget_extensions', 'turboget_excluded'], (res) => {
+    chrome.storage.sync.get(['turboget_enabled', 'turboget_extensions', 'turboget_excluded', 'turboget_min_size_kb'], (res) => {
       if (res.turboget_enabled !== undefined) this.isEnabled = res.turboget_enabled;
       if (res.turboget_extensions) this.interceptedExtensions = res.turboget_extensions;
       if (res.turboget_excluded) this.excludedDomains = res.turboget_excluded;
+      this.minSizeKb = Math.max(0, Number(res.turboget_min_size_kb) || 0);
     });
+  }
+
+  /** Called when the page saw an Alt+click on a link. */
+  public skipNextCapture(): void {
+    this.skipUntil = Date.now() + 8000;
   }
 
   private shouldIntercept(item: chrome.downloads.DownloadItem): { take: boolean; filename: string } {
@@ -91,9 +101,19 @@ export class DownloadInterceptor {
       tgLog(`Captura desactivada: ${baseName(item.filename || '') || url}`);
       return false;
     }
+    if (Date.now() < this.skipUntil) {
+      this.skipUntil = 0; // only that one download
+      tgLog(`No capturada (Alt+clic): ${baseName(item.filename || '') || url}`);
+      return false;
+    }
     const { take, filename } = this.shouldIntercept(item);
     if (!take) {
       tgLog(`No capturada (tipo no incluido): ${filename || url} [${item.mime || 'sin tipo'}]`);
+      return false;
+    }
+    const size = item.fileSize > 0 ? item.fileSize : item.totalBytes > 0 ? item.totalBytes : 0;
+    if (this.minSizeKb > 0 && size > 0 && size < this.minSizeKb * 1024) {
+      tgLog(`No capturada (menor de ${this.minSizeKb} KB): ${filename || url}`);
       return false;
     }
     tgLog(`Capturando ${filename || url}`);

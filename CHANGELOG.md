@@ -2,6 +2,23 @@
 
 Cambios importantes de TurboGet, del más reciente al más antiguo.
 
+## 2026-12-17 — TurboGet 1.3.0: listas, búsqueda, arrastrar enlaces e inicios de sesión
+
+### Nuevo
+- **Arrastrar y soltar enlaces** sobre la ventana principal: un enlace del navegador, texto con direcciones o un archivo de lista (`.txt`, `.ef2`, `.json`). Un solo enlace abre el diálogo de información de siempre; varios abren una lista para marcar cuáles descargar.
+- **Exportar e importar la lista de descargas** (Tareas → Exportar lista / Importar lista). En `.json` se conservan nombre, carpeta, descripción, hash y espejos; también se puede guardar como `.txt` (solo enlaces) o `.ef2`, el formato de otros gestores de descargas, que también se puede importar. Si una carpeta de la lista no existe en este equipo, se usa la de siempre.
+- **Buscador** en la barra de herramientas (Ctrl+F): filtra por nombre, dirección o descripción; Esc lo borra.
+- **"El archivo ya existe"**: el diálogo de información avisa si ya hay un archivo con ese nombre en la carpeta y deja elegir entre guardarlo como «nombre (1)» o reemplazarlo. El comportamiento por defecto se cambia en Opciones → Guardar en.
+- **Categorías propias** (Opciones → Categorías): nombre, extensiones y carpeta (ruta completa, subcarpeta o la del nombre). Aparecen en el panel izquierdo y tienen prioridad sobre las de serie.
+- **Inicios de sesión por sitio** (Opciones → Inicios de sesión): usuario y contraseña para un sitio y sus subdominios, usados por las descargas que no traen los suyos. Las contraseñas se cifran con el almacén seguro del sistema (DPAPI en Windows, el llavero en Linux), se guardan aparte de la lista de descargas y nunca vuelven a la ventana.
+- **Progreso en la barra de tareas** (el botón de TurboGet se llena con el avance total) y **velocidad en el icono de la bandeja**.
+- **El equipo no se suspende mientras hay descargas en curso** (Opciones → General, activado por defecto).
+- **Extensión 1.0.6:** mantener **Alt** al hacer clic en un enlace deja esa descarga al navegador, y un **tamaño mínimo** (opciones de la extensión) deja los archivos pequeños en el navegador.
+
+### Corregido
+- Si el enlace principal deja de funcionar a mitad de la descarga (404, 403, 410...), TurboGet continúa desde el siguiente servidor espejo sin perder lo ya descargado. Antes los espejos solo se probaban al empezar.
+- Tras un reintento, una descarga podía volver a fallar al final con el error del intento anterior aunque esta vez todo hubiera ido bien.
+
 ## 2026-12-17 — TurboGet 1.2.0: conexiones más listas, antivirus, hash y tema oscuro
 
 ### Nuevo

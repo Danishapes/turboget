@@ -52,6 +52,8 @@ export interface DownloadTaskOptions {
   hostLimiter?: HostConnectionLimiter;
   /** Thresholds for reopening stuck/slow connections (tests use short ones). */
   watchdog?: WatchdogOptions;
+  /** Saved login for the download's site, asked on every connection so it is never stored with the download. */
+  authProvider?: (url: string) => { username: string; password: string; type?: 'basic' | 'digest' | 'ntlm' } | undefined;
   headers?: Record<string, string>;
   format?: string;
   auth?: {
@@ -122,6 +124,8 @@ export class DownloadTask extends EventEmitter {
   private finishing = false;
   private fatalError: Error | null = null;
   private nameResolved = false;
+  /** URLs that already failed for good in this run, so mirrors are tried once each. */
+  private triedUrls = new Set<string>();
 
   constructor(options: DownloadTaskOptions) {
     super();
@@ -220,6 +224,7 @@ export class DownloadTask extends EventEmitter {
     if (this.status !== 'downloading') return; // paused or canceled while waiting
     this.stopping = null;
     this.fatalError = null;
+    this.triedUrls = new Set();
     this.finishing = false;
     this.isShuttingDown = false;
     this.abortController = new AbortController();
@@ -363,6 +368,21 @@ export class DownloadTask extends EventEmitter {
     }
   }
 
+  /** Moves to the first mirror not tried in this run. False when none is left. */
+  private switchToNextMirror(): boolean {
+    this.triedUrls.add(this.url);
+    const next = this.mirrors.find((m) => !this.triedUrls.has(m));
+    if (!next) return false;
+    this.emit('mirror_switched', { from: this.url, to: next });
+    this.url = next;
+    return true;
+  }
+
+  /** Credentials typed for this download, or the saved login for its site. */
+  private currentAuth(): DownloadTaskOptions['auth'] {
+    return this.auth ?? this.options.authProvider?.(this.url);
+  }
+
   /** Task-level retry with exponential backoff (probe failures, truncated single streams...). */
   private async executeWithRetry(): Promise<void> {
     let attempt = 0;
@@ -374,11 +394,16 @@ export class DownloadTask extends EventEmitter {
         if (this.isShuttingDown) return;
 
         const fatal = err instanceof HttpStatusError && err.fatal;
-        attempt++;
+        // A server that stopped serving the file (404, 403, 410...) mid-download: carry on from a
+        // mirror, keeping what was downloaded. Not after a failed hash: the file itself was wrong.
+        const toMirror = fatal && this.hashVerified !== false && this.switchToNextMirror();
+        attempt = toMirror ? 0 : attempt + 1;
         this.retryCount = attempt;
-        if (fatal || attempt > this.maxRetries) {
+        if (!toMirror && (fatal || attempt > this.maxRetries)) {
           throw err;
         }
+        // The next attempt starts clean (else it would rethrow this error at once).
+        this.fatalError = null;
 
         if (this.segmenter) {
           for (const s of this.segmenter.segments) {
@@ -389,6 +414,7 @@ export class DownloadTask extends EventEmitter {
           await this.diskWriter.close();
           this.diskWriter = null;
         }
+        if (toMirror) continue;
 
         const jitter = Math.floor(Math.random() * 300);
         const backoffMs = Math.min(15000, 1000 * Math.pow(2, attempt - 1)) + jitter;
@@ -596,7 +622,7 @@ export class DownloadTask extends EventEmitter {
   }
 
   private async probeFtp(url: string): Promise<HttpProbeResult> {
-    const info = await ftpProbe(url, { auth: this.auth, signal: this.abortController?.signal });
+    const info = await ftpProbe(url, { auth: this.currentAuth(), signal: this.abortController?.signal });
     return {
       url,
       finalUrl: url,
@@ -610,11 +636,11 @@ export class DownloadTask extends EventEmitter {
   private openStream(start: number, end?: number, signal?: AbortSignal): Promise<{ stream: NodeJS.ReadableStream }> {
     const sig = signal ?? this.abortController?.signal;
     if (this.isFtp()) {
-      return ftpOpenStream(this.url, start, { auth: this.auth, signal: sig });
+      return ftpOpenStream(this.url, start, { auth: this.currentAuth(), signal: sig });
     }
     return HttpClient.requestRangeStream(this.url, start, end, {
       headers: this.headers,
-      auth: this.auth,
+      auth: this.currentAuth(),
       signal: sig,
     });
   }
@@ -630,7 +656,7 @@ export class DownloadTask extends EventEmitter {
           ? await this.probeFtp(targetUrl)
           : await HttpClient.probe(targetUrl, {
               headers: this.headers,
-              auth: this.auth,
+              auth: this.currentAuth(),
               signal: this.abortController?.signal,
             });
 

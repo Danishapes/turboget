@@ -1,0 +1,59 @@
+/* Search box, drag & drop overlay, import list and the small editable tables in Opciones. */
+
+.search-box {
+  position: relative; display: flex; align-items: center; align-self: center;
+  width: 210px; height: 26px; margin: 0 6px; flex-shrink: 0;
+}
+.search-box input {
+  width: 100%; height: 100%; padding: 2px 24px 2px 24px;
+  background: var(--bg-field); color: var(--text-main);
+  border: 1px solid var(--field-border); border-radius: var(--radius-md); font: inherit;
+}
+.search-box input:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
+.search-box .search-icon { position: absolute; left: 6px; color: var(--text-dim); pointer-events: none; }
+.search-clear {
+  position: absolute; right: 3px; display: flex; padding: 2px; border: 0; border-radius: 2px;
+  background: transparent; color: var(--text-muted); cursor: pointer;
+}
+.search-clear:hover { background: var(--bg-hover); }
+
+.drop-overlay {
+  position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center;
+  background: var(--overlay); pointer-events: none;
+}
+.drop-overlay .drop-card {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 34px;
+  background: var(--panel-bg); color: var(--text-main);
+  border: 2px dashed var(--accent); border-radius: 8px; box-shadow: var(--shadow-lg);
+}
+.drop-overlay .drop-card strong { font-size: 14px; }
+
+.pick-list {
+  max-height: 300px; overflow: auto; border: 1px solid var(--field-border); background: var(--bg-field);
+}
+.pick-row {
+  display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-bottom: 1px solid var(--row-border);
+  cursor: pointer;
+}
+.pick-row:hover { background: var(--row-hover); }
+.pick-row .pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-row .pick-url { color: var(--text-dim); font-size: 11px; }
+
+.edit-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+.edit-table th {
+  text-align: left; font-weight: 600; padding: 3px 4px; background: var(--grid-header-bg);
+  border: 1px solid var(--border-subtle);
+}
+.edit-table td { padding: 2px 3px; border: 1px solid var(--border-subtle); background: var(--bg-field); }
+.edit-table td .field { width: 100%; border-color: transparent; }
+.edit-table td .field:focus { border-color: var(--field-border); }
+.edit-table .row-del {
+  border: 0; background: transparent; color: var(--danger-text); cursor: pointer; padding: 2px 6px;
+}
+.edit-table .empty { color: var(--text-dim); text-align: center; padding: 10px; }
+
+.dup-note {
+  margin: 6px 0 2px; padding: 6px 8px; border: 1px solid var(--status-paused); border-radius: var(--radius-md);
+  background: var(--accent-light);
+}
+.dup-note .check { margin-bottom: 2px; }

@@ -31,7 +31,45 @@ export interface AppSettings {
   soundOnComplete: boolean;
   runAfterDownload: boolean;
   afterDownloadCommand: string;
+  /** When the file being saved already exists: add (1), (2)... or replace it. */
+  onDuplicate: 'rename' | 'overwrite';
+  customCategories: CustomCategory[];
+  /** Keep the PC awake while something is downloading. */
+  preventSleep: boolean;
   categoryFolders?: Record<string, string>;
+}
+
+export interface CustomCategory {
+  id: string;
+  name: string;
+  extensions: string[];
+  /** Absolute folder, a subfolder of the download folder, or empty for one named like the category. */
+  folder?: string;
+}
+
+/** One address read from a list file or dropped text. */
+export interface ListEntry {
+  url: string;
+  filename?: string;
+  savePath?: string;
+  description?: string;
+  referer?: string;
+  userAgent?: string;
+  cookies?: string;
+  mirrors?: string[];
+  hashExpected?: string;
+  hashAlgorithm?: 'md5' | 'sha1' | 'sha256';
+}
+
+/** A saved site login; the password never comes back from the main process. */
+export interface SiteLogin {
+  id: string;
+  domain: string;
+  username: string;
+  /** Only when typed again; empty keeps the saved one. */
+  password?: string;
+  /** Added in Opciones and not saved yet (so it has no password to keep). */
+  isNew?: boolean;
 }
 
 export interface TurboGetAPI {
@@ -97,6 +135,14 @@ export interface TurboGetAPI {
   /** From inside a progress window: resize it to its content. */
   fitProgressWindow: (height: number) => Promise<void>;
   getAppVersion: () => Promise<string>;
+  /** Saves the list (or the given downloads) as .json, .txt or .ef2. */
+  exportList: (ids?: string[]) => Promise<{ ok: boolean; count?: number; path?: string; error?: string }>;
+  /** Asks for a list file and reads its addresses. */
+  importList: () => Promise<{ ok: true; entries: ListEntry[]; fileName: string } | { ok: false; error?: string }>;
+  /** Reads the addresses in dropped text or a dropped list file. */
+  parseList: (text: string, fileName?: string) => Promise<ListEntry[]>;
+  getSiteLogins: () => Promise<SiteLogin[]>;
+  saveSiteLogins: (logins: SiteLogin[]) => Promise<boolean>;
   /** Looks for a newer TurboGet on GitHub; if one is downloaded, the main process asks to install it. */
   checkForUpdates: () => Promise<
     | { status: 'latest'; version: string }
@@ -171,6 +217,11 @@ const api: TurboGetAPI = {
   openProgressWindow: (id) => invoke('turboget:open-progress-window', id),
   fitProgressWindow: (height) => invoke('turboget:fit-progress-window', height),
   getAppVersion: () => invoke('turboget:get-app-version'),
+  exportList: (ids) => invoke('turboget:export-list', ids),
+  importList: () => invoke('turboget:import-list'),
+  parseList: (text, fileName) => invoke('turboget:parse-list', text, fileName),
+  getSiteLogins: () => invoke('turboget:get-site-logins'),
+  saveSiteLogins: (logins) => invoke('turboget:save-site-logins', logins),
   checkForUpdates: () => invoke('turboget:check-updates'),
 };
 

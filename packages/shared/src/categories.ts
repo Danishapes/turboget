@@ -2,6 +2,10 @@ export interface FileCategory {
   id: string;
   name: string;
   extensions: string[];
+  /** Created by the user (Opciones > Categorías). */
+  custom?: boolean;
+  /** Custom categories: subfolder of the download folder, or an absolute folder. Empty = its name. */
+  folder?: string;
 }
 
 /** Same grouping classic download managers use in their left tree. */
@@ -35,10 +39,31 @@ export const FILE_CATEGORIES: FileCategory[] = [
 
 export const OTHER_CATEGORY: FileCategory = { id: 'other', name: 'Otros', extensions: [] };
 
+let customCategories: FileCategory[] = [];
+
+/**
+ * Categories the user made. They are checked before the built-in ones, so "Libros: pdf, epub"
+ * takes PDFs out of Documentos. Each process (app, window) sets them from the settings.
+ */
+export function setCustomCategories(list: Array<Omit<FileCategory, 'custom'>>): void {
+  customCategories = list
+    .filter((c) => c.id && c.name.trim())
+    .map((c) => ({
+      ...c,
+      custom: true,
+      extensions: c.extensions.map((e) => e.trim().replace(/^\./, '').toLowerCase()).filter(Boolean),
+    }));
+}
+
+/** Custom categories first, then the built-in ones (without "Otros"). */
+export function allCategories(): FileCategory[] {
+  return [...customCategories, ...FILE_CATEGORIES];
+}
+
 export function categoryOf(filename: string): FileCategory {
   const dot = filename.lastIndexOf('.');
   const ext = dot >= 0 ? filename.slice(dot + 1).toLowerCase() : '';
-  return FILE_CATEGORIES.find((c) => c.extensions.includes(ext)) ?? OTHER_CATEGORY;
+  return allCategories().find((c) => c.extensions.includes(ext)) ?? OTHER_CATEGORY;
 }
 
 /** True when a URL's path looks like a downloadable file (used by the clipboard monitor). */
@@ -50,7 +75,7 @@ export function looksLikeDownloadUrl(url: string): boolean {
     const dot = name.lastIndexOf('.');
     if (dot < 0) return false;
     const ext = name.slice(dot + 1).toLowerCase();
-    return FILE_CATEGORIES.some((c) => c.extensions.includes(ext));
+    return allCategories().some((c) => c.extensions.includes(ext));
   } catch {
     return false;
   }

@@ -8,6 +8,8 @@ export interface ToolbarProps {
   canResume: boolean;
   canStop: boolean;
   speedText: string;
+  /** Shown at the right end, before the speed (the search box). */
+  search?: React.ReactNode;
   onAdd: () => void;
   onResume: () => void;
   onStop: () => void;
@@ -51,6 +53,7 @@ export const Toolbar: React.FC<ToolbarProps> = (p) => (
     <Btn icon={<Globe size={24} color="#1f78d1" />} label="Grabber" onClick={p.onGrabber} title="Site Grabber" />
     <Btn icon={<Globe size={24} color="#e07b00" />} label="Navegador" onClick={p.onBrowser} title="Integración con el navegador" />
     <div className="toolbar-spacer" />
+    {p.search}
     <div className="speed-box">{p.speedText}</div>
   </div>
 );

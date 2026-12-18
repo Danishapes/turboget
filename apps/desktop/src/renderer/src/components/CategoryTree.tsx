@@ -1,6 +1,6 @@
 import React from 'react';
 import type { DownloadItem, DownloadQueue } from '@turboget/shared';
-import { FILE_CATEGORIES, OTHER_CATEGORY, categoryOf } from '@turboget/shared';
+import { allCategories, OTHER_CATEGORY, categoryOf } from '@turboget/shared';
 import { Folder, FolderOpen, DownloadCloud, CheckCircle2, ListOrdered, HardDriveDownload } from 'lucide-react';
 
 export type TreeSelection =
@@ -54,7 +54,7 @@ export const CategoryTree: React.FC<Props> = ({ downloads, queues, selection, on
   return (
     <div className="tree">
       <Node s={{ kind: 'all' }} label="Todas las descargas" icon={<FolderOpen size={15} color="#e0a526" />} />
-      {[...FILE_CATEGORIES, OTHER_CATEGORY].map((c) => (
+      {[...allCategories(), OTHER_CATEGORY].map((c) => (
         <Node key={c.id} s={{ kind: 'category', id: c.id }} label={c.name} icon={<Folder size={15} color="#e0a526" />} indent />
       ))}
       <Node s={{ kind: 'unfinished' }} label="Sin terminar" icon={<DownloadCloud size={15} color="#1f78d1" />} />

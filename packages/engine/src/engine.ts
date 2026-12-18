@@ -21,6 +21,8 @@ export interface EngineOptions {
   maxConcurrentDownloads?: number;
   /** Max open connections to one server, summing every download (0 = no cap). */
   maxConnectionsPerServer?: number;
+  /** Saved login for a URL's site (Opciones > Inicios de sesión), used when a download has none. */
+  authProvider?: DownloadTaskOptions['authProvider'];
   /** JSON file where downloads and queues survive restarts. */
   storePath?: string;
 }
@@ -106,6 +108,7 @@ export class DownloadEngine extends EventEmitter {
         format: task.options.format,
         hashExpected: task.options.hashExpected,
         hashAlgorithm: task.options.hashAlgorithm,
+        onDuplicate: task.options.onDuplicate === 'overwrite' ? 'overwrite' : undefined,
         status: task.status,
         totalBytes: task.totalBytes,
         downloadedBytes: task.downloadedBytes,
@@ -151,6 +154,8 @@ export class DownloadEngine extends EventEmitter {
         auth: d.auth,
         hashExpected: d.hashExpected,
         hashAlgorithm: d.hashAlgorithm,
+        onDuplicate: d.onDuplicate,
+        authProvider: this.options.authProvider,
         description: d.description,
         categoryId: d.categoryId,
         restored: {
@@ -259,6 +264,8 @@ export class DownloadEngine extends EventEmitter {
       auth: request.auth,
       hashExpected: request.hashExpected,
       hashAlgorithm: request.hashAlgorithm,
+      onDuplicate: request.onDuplicate,
+      authProvider: this.options.authProvider,
       description: request.description,
       categoryId: request.categoryId,
     };

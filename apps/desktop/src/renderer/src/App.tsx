@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AddDownloadRequest, DownloadItem, DownloadQueue } from '@turboget/shared';
+import { setCustomCategories } from '@turboget/shared';
 import { api } from './api';
 import { MenuBar, ContextMenu, type MenuDef, type MenuEntry } from './components/Menu';
 import { Toolbar } from './components/Toolbar';
@@ -15,6 +16,10 @@ import { SiteGrabberModal } from './components/SiteGrabberModal';
 import { BrowserExtensionModal } from './components/BrowserExtensionModal';
 import { formatBytes, formatDate, formatSpeed, isAudioFormat, isMediaPlatform, mediaBaseName } from './utils/formatters';
 import { playCompleteSound, playErrorSound } from './utils/sounds';
+import { SearchBox, matchesSearch } from './components/SearchBox';
+import { ImportDialog } from './components/ImportDialog';
+import { useDropLinks, type DroppedLinks } from './hooks/useDropLinks';
+import type { AppSettings } from '../../preload/index';
 
 type ConfirmState = { ids: string[]; hasCompleted: boolean } | null;
 
@@ -46,9 +51,20 @@ export const App: React.FC = () => {
   const [appVersion, setAppVersion] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [showCompleteDialog, setShowCompleteDialog] = useState(true);
+  const [search, setSearch] = useState('');
+  // Links from Importar lista or dropped on the window, waiting to be picked.
+  const [importing, setImporting] = useState<DroppedLinks | null>(null);
+  // Bumped when the custom categories change, so the tree and the icons redraw.
+  const [, setCategoriesVersion] = useState(0);
 
   const anyDialogOpen = useRef(false);
-  anyDialogOpen.current = Boolean(addUrl || draft || options || scheduler || batch || grabber || browserInt || confirmDelete || props || refresh || about);
+  anyDialogOpen.current = Boolean(addUrl || draft || options || scheduler || batch || grabber || browserInt || confirmDelete || props || refresh || about || importing || notice || completeItem);
+
+  const applySettings = useCallback((s: AppSettings) => {
+    setShowCompleteDialog(s.showCompleteDialog);
+    setCustomCategories(s.customCategories ?? []);
+    setCategoriesVersion((v) => v + 1);
+  }, []);
 
   // ---- data sync -------------------------------------------------------
 
@@ -72,7 +88,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     void reloadAll();
-    api.getSettings().then((s) => setShowCompleteDialog(s.showCompleteDialog));
+    api.getSettings().then(applySettings);
     api.getAppVersion().then(setAppVersion);
 
     // Progress arrives every 250 ms per task: coalesce into one render per tick.
@@ -136,11 +152,14 @@ export const App: React.FC = () => {
       clearInterval(flush);
       offs.forEach((off) => off());
     };
-  }, [reloadAll, upsert]);
+  }, [reloadAll, upsert, applySettings]);
 
   // ---- derived ---------------------------------------------------------
 
-  const visible = useMemo(() => downloads.filter((d) => matchesSelection(d, selection)), [downloads, selection]);
+  const visible = useMemo(
+    () => downloads.filter((d) => matchesSelection(d, selection) && matchesSearch(d, search)),
+    [downloads, selection, search]
+  );
   const selectedItems = useMemo(() => downloads.filter((d) => selectedIds.has(d.id)), [downloads, selectedIds]);
   const totalSpeed = downloads.reduce((a, d) => a + (d.status === 'downloading' ? d.speedBps ?? 0 : 0), 0);
   const activeCount = downloads.filter((d) => d.status === 'downloading').length;
@@ -263,6 +282,40 @@ export const App: React.FC = () => {
     for (const d of items) await api.redownload(d.id);
   };
 
+  // ---- lists: import, export, drag & drop -------------------------------
+
+  /** One plain link goes to the usual info dialog; several (or a list with names) to the picker. */
+  const takeLinks = (links: DroppedLinks) => {
+    const [only] = links.entries;
+    if (links.entries.length === 1 && !only.filename && !only.savePath) {
+      pushDraft({ url: only.url });
+      return;
+    }
+    setImporting(links);
+  };
+
+  const importList = async () => {
+    const res = await api.importList();
+    if (res.ok) setImporting({ entries: res.entries, source: res.fileName });
+    else if (res.error) setNotice(res.error);
+  };
+
+  const exportList = async (ids?: string[]) => {
+    const res = await api.exportList(ids);
+    if (res.ok) setNotice(`Lista guardada (${res.count} ${res.count === 1 ? 'descarga' : 'descargas'}):\n${res.path}`);
+    else if (res.error) setNotice(res.error);
+  };
+
+  const addImported = async (reqs: AddDownloadRequest[]) => {
+    setImporting(null);
+    if (!reqs.length) return;
+    const added = await api.addBatchDownloads(reqs, reqs[0].queueId);
+    setDownloads(await api.getDownloads());
+    if (added < reqs.length) setNotice(`Se añadieron ${added} de ${reqs.length} enlaces; el resto no se pudo añadir.`);
+  };
+
+  const dragging = useDropLinks(takeLinks, () => anyDialogOpen.current || Boolean(document.querySelector('.modal-backdrop, .modal-overlay')));
+
   // ---- menus -----------------------------------------------------------
 
   const one = selectedItems.length === 1 ? selectedItems[0] : null;
@@ -307,6 +360,10 @@ export const App: React.FC = () => {
         { label: 'Añadir URL...', shortcut: 'Ctrl+N', onClick: () => setAddUrl({ initial: '' }) },
         { label: 'Descarga por lotes...', onClick: () => setBatch(true) },
         { label: 'Site Grabber...', onClick: () => setGrabber(true) },
+        { separator: true },
+        { label: 'Importar lista...', onClick: () => void importList() },
+        { label: 'Exportar lista...', disabled: downloads.length === 0, onClick: () => void exportList() },
+        { label: 'Exportar las seleccionadas...', disabled: selectedItems.length === 0, onClick: () => void exportList(selectedItems.map((d) => d.id)) },
         { separator: true },
         { label: 'Salir', onClick: () => void api.quit() },
       ],
@@ -377,6 +434,7 @@ export const App: React.FC = () => {
         canResume={canResume}
         canStop={canStop}
         speedText={activeCount > 0 ? formatSpeed(totalSpeed) : ''}
+        search={<SearchBox value={search} onChange={(v) => { setSearch(v); setSelectedIds(new Set()); }} />}
         onAdd={() => setAddUrl({ initial: '' })}
         onResume={() => resumeItems(selectedItems)}
         onStop={() => stopItems(selectedItems)}
@@ -408,7 +466,7 @@ export const App: React.FC = () => {
       </div>
 
       <div className="statusbar">
-        <span>{downloads.length} descargas</span>
+        <span>{search ? `${visible.length} de ${downloads.length} descargas` : `${downloads.length} descargas`}</span>
         <span>{activeCount} activas</span>
         <span className="grow" />
         {one && one.status === 'completed' && <span>{one.savePath}</span>}
@@ -440,7 +498,7 @@ export const App: React.FC = () => {
       {options && (
         <OptionsDialog
           onClose={() => setOptions(false)}
-          onSaved={() => api.getSettings().then((s) => setShowCompleteDialog(s.showCompleteDialog))}
+          onSaved={() => api.getSettings().then(applySettings)}
         />
       )}
 
@@ -503,9 +561,22 @@ export const App: React.FC = () => {
         </Dialog>
       )}
 
+      {importing && (
+        <ImportDialog source={importing.source} entries={importing.entries} queues={queues} onCancel={() => setImporting(null)} onAdd={(r) => void addImported(r)} />
+      )}
+
+      {dragging && (
+        <div className="drop-overlay">
+          <div className="drop-card">
+            <strong>Suelta aquí para descargar</strong>
+            <span className="hint">Enlaces, texto con direcciones o listas .txt / .ef2 / .json</span>
+          </div>
+        </div>
+      )}
+
       {notice && (
         <Dialog title="TurboGet" width={400} onClose={() => setNotice(null)} footer={<button className="btn" onClick={() => setNotice(null)}>Aceptar</button>}>
-          <p>{notice}</p>
+          <p style={{ whiteSpace: 'pre-line', wordBreak: 'break-word' }}>{notice}</p>
         </Dialog>
       )}
 

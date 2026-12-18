@@ -12,7 +12,7 @@
     "test": "npm run test:engine && npm run test:host && npm run test:desktop",
     "test:engine": "npm run --workspace=packages/engine test",
     "test:host": "npm run --workspace=packages/native-host test",
-    "test:desktop": "node --experimental-strip-types --test apps/desktop/test/update-core.test.ts",
+    "test:desktop": "node --experimental-strip-types --test apps/desktop/test/update-core.test.ts apps/desktop/test/lists-and-logins.test.ts",
     "dev:desktop": "npm run --workspace=apps/desktop dev",
     "dev:extension": "npm run --workspace=apps/extension dev",
     "build": "npm run --workspace=packages/native-host build && npm run --workspaces --if-present build",

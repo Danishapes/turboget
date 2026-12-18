@@ -6,7 +6,7 @@ import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DownloadEngine, DownloadTask, ensureDirSync, BatchUrlExpander, SiteGrabber, YtDlpAdapter, HttpClient, ftpProbe, setProxy, parseProxyUrl, detectSystemProxy } from '@turboget/engine';
 import { registerNativeHost, writeLinuxNativeHost, isLinuxNativeHostRegistered } from '@turboget/native-host';
-import { categoryOf, looksLikeDownloadUrl, sanitizeFilename } from '@turboget/shared';
+import { categoryOf, looksLikeDownloadUrl, sanitizeFilename, setCustomCategories } from '@turboget/shared';
 import type { AddDownloadRequest, DownloadItem } from '@turboget/shared';
 import { DesktopIpcServer } from './ipc-server.ts';
 import { setupUpdater, installOnQuit } from './updater.ts';
@@ -14,6 +14,11 @@ import { setupProgressWindows, hasProgressWindow, focusProgressWindow, closeProg
 import { applyTheme, windowBackground } from './theme.ts';
 import type { ThemeSetting } from './theme.ts';
 import { runAfterDownloadCommand } from './after-download.ts';
+import { CATEGORY_FOLDERS, folderForFile } from './category-folders.ts';
+import type { CustomCategorySetting } from './category-folders.ts';
+import { setupListIo } from './list-io.ts';
+import { startActivity, stopActivity } from './activity.ts';
+import { setupSiteLogins, siteLoginFor } from './site-logins.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,16 +43,12 @@ interface AppSettings {
   runAfterDownload: boolean;
   /** Run on every finished file, e.g. an antivirus scan with %FILE%. */
   afterDownloadCommand: string;
+  /** What to do when the file being saved already exists. */
+  onDuplicate: 'rename' | 'overwrite';
+  customCategories: CustomCategorySetting[];
+  /** Keep the PC awake while something is downloading. */
+  preventSleep: boolean;
 }
-
-/** Downloads are saved into one folder per category under the main download folder. */
-const CATEGORY_FOLDERS: Record<string, string> = {
-  compressed: 'Compressed',
-  documents: 'Documents',
-  music: 'Music',
-  programs: 'Programs',
-  video: 'Video',
-};
 
 function getExtensionDirectory(): string {
   const candidates = [
@@ -97,10 +98,15 @@ function loadSettings(): AppSettings {
     soundOnComplete: true,
     runAfterDownload: false,
     afterDownloadCommand: '',
+    onDuplicate: 'rename',
+    customCategories: [],
+    preventSleep: true,
   };
   try {
     const saved = JSON.parse(fs.readFileSync(settingsFile(), 'utf-8'));
-    return { ...defaults, ...saved };
+    const merged: AppSettings = { ...defaults, ...saved };
+    if (!Array.isArray(merged.customCategories)) merged.customCategories = [];
+    return merged;
   } catch {
     return defaults;
   }
@@ -322,9 +328,7 @@ function guessFilename(url: string): string | undefined {
 }
 
 function folderFor(filename: string | undefined): string {
-  if (!settings.useCategoryFolders || !filename) return settings.saveDirectory;
-  const sub = CATEGORY_FOLDERS[categoryOf(filename).id];
-  return sub ? path.join(settings.saveDirectory, sub) : settings.saveDirectory;
+  return folderForFile(settings.saveDirectory, settings.useCategoryFolders, filename);
 }
 
 function newId(): string {
@@ -344,6 +348,7 @@ function addDownloadFromRequest(eng: DownloadEngine, request: AddDownloadRequest
     savePath: request.savePath || folderFor(guessed),
     categoryId: guessed ? categoryOf(guessed).id : request.categoryId,
     connectionsLimit: request.connectionsLimit ?? settings.defaultConnections,
+    onDuplicate: request.onDuplicate ?? settings.onDuplicate,
   });
   return { ...task.toJSON(), queueId: eng.queueManager.getTaskQueue(task.id) };
 }
@@ -391,6 +396,8 @@ function setupEngine(): DownloadEngine {
     maxConcurrentDownloads: settings.maxConcurrent,
     maxConnectionsPerServer: settings.maxConnectionsPerServer,
     storePath: path.join(app.getPath('userData'), 'downloads.json'),
+    // Opciones > Inicios de sesión: used when the download has no credentials of its own.
+    authProvider: (url) => siteLoginFor(url),
   });
 
   eng.on('task_added', (item: DownloadItem) => send('turboget:task-added', item));
@@ -448,6 +455,7 @@ function applySettings(eng: DownloadEngine, next: Partial<AppSettings>) {
   if (next.globalSpeedLimitBps !== undefined) eng.setGlobalSpeedLimit(settings.globalSpeedLimitBps);
   eng.setMaxConnectionsPerServer(settings.maxConnectionsPerServer);
   if (next.theme !== undefined) applyTheme(settings.theme);
+  if (next.customCategories !== undefined) setCustomCategories(settings.customCategories);
   if (next.startWithWindows !== undefined && app.isPackaged) {
     if (process.platform === 'linux') setLinuxAutostart(settings.startWithWindows);
     else app.setLoginItemSettings({ openAtLogin: settings.startWithWindows, args: ['--hidden'] });
@@ -618,13 +626,28 @@ function setupIpcHandlers(eng: DownloadEngine) {
   ipcMain.handle('turboget:batch-add', (_e, items: Array<AddDownloadRequest & { saveDirectory?: string; connections?: number }>, queueId?: string) => {
     let count = 0;
     for (const { saveDirectory, connections, ...req } of items) {
-      addDownloadFromRequest(eng, {
+      const request: AddDownloadRequest = {
         ...req,
         savePath: req.savePath || saveDirectory || undefined,
         connectionsLimit: req.connectionsLimit ?? connections,
         queueId: queueId ?? req.queueId,
-      });
-      count++;
+      };
+      try {
+        addDownloadFromRequest(eng, request);
+        count++;
+      } catch (e) {
+        // An imported list may name a folder (or drive) this PC does not have: use the usual one.
+        if (!request.savePath) {
+          writeLog(`No se pudo añadir ${request.url}: ${(e as Error).message}`);
+          continue;
+        }
+        try {
+          addDownloadFromRequest(eng, { ...request, savePath: undefined });
+          count++;
+        } catch (e2) {
+          writeLog(`No se pudo añadir ${request.url}: ${(e2 as Error).message}`);
+        }
+      }
     }
     return count;
   });
@@ -717,7 +740,9 @@ if (!gotTheLock) {
   app.whenReady().then(async () => {
     settings = loadSettings();
     applyTheme(settings.theme);
+    setCustomCategories(settings.customCategories);
     applyProxy();
+    setupSiteLogins(app.getPath('userData'), writeLog);
     // Linux: keep every browser's host manifest pointing at this install, so browsers
     // installed after TurboGet (or a moved install folder) work without re-registering.
     const linuxHost = installedLinuxHostLauncher();
@@ -749,7 +774,19 @@ if (!gotTheLock) {
       log: writeLog,
     });
     setupIpcHandlers(engine);
+    const listEngine = engine;
+    setupListIo({
+      downloads: () => listEngine.getAllTasks(),
+      appVersion: app.getVersion(),
+      log: writeLog,
+    });
     setupTray(engine);
+    startActivity({
+      downloads: () => (engine ? engine.getAllTasks() : []),
+      mainWindow: () => mainWindow,
+      tray: () => tray,
+      preventSleep: () => settings.preventSleep,
+    });
     startClipboardMonitor();
 
     if (process.argv.includes('--hidden') && tray) mainWindow.hide();
@@ -777,6 +814,7 @@ app.on('before-quit', (event) => {
   isQuitting = true;
   installOnQuit(); // an update downloaded earlier is installed as TurboGet closes
   if (clipboardInterval) clearInterval(clipboardInterval);
+  stopActivity();
   if (engine) {
     // Let running downloads checkpoint their progress before the process exits.
     event.preventDefault();

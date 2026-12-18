@@ -3,6 +3,7 @@
 
 import { grabPageVideo, isPageOnlySite } from './page-grab.ts';
 import { extensionAlive, sendToExtension } from './messaging.ts';
+import { initAltBypass } from './alt-bypass.ts';
 
 const PANEL_ID = 'turboget-overlay-panel';
 const EXT_VERSION = chrome.runtime.getManifest().version;
@@ -839,6 +840,7 @@ if (!alreadyRunning) {
     initScanner();
   }
   chrome.runtime.onMessage.addListener(onExtensionMessage);
+  initAltBypass();
 }
 
 // Listen for sniffed media broadcasts from background webRequest

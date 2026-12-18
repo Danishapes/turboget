@@ -94,6 +94,14 @@
       <textarea id="excludedInput" rows="3" placeholder="ejemplo.com, intranet.local"></textarea>
     </div>
 
+    <div class="card">
+      <h2>Archivos pequeños</h2>
+      <p>Las descargas más pequeñas que este tamaño se quedan en el navegador (0 = capturar todas). Solo se aplica cuando el servidor informa del tamaño.</p>
+      <label for="minSizeInput">Tamaño mínimo (KB)</label>
+      <input id="minSizeInput" type="text" inputmode="numeric" placeholder="0" style="max-width: 160px;" />
+      <p style="font-size: 11px; margin: 10px 0 0;">Consejo: mantén pulsada la tecla <b>Alt</b> al hacer clic en un enlace para que esa descarga la haga el navegador y no TurboGet.</p>
+    </div>
+
     <button id="saveBtn" class="btn">Guardar Preferencias</button>
     <div id="statusMsg" class="status-msg">✓ Preferencias guardadas correctamente</div>
 

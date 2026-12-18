@@ -34,6 +34,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
+  if (msg.type === 'skip_next_capture') {
+    interceptor.skipNextCapture();
+    sendResponse({ ok: true });
+    return true;
+  }
+
   if (msg.type === 'toggle_interception') {
     interceptor.isEnabled = msg.enabled;
     chrome.storage.sync.set({ turboget_enabled: msg.enabled });

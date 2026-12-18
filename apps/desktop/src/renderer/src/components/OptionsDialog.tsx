@@ -1,16 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { Dialog } from './Dialog';
 import { api } from '../api';
-import type { AppSettings } from '../../../preload/index';
+import type { AppSettings, SiteLogin } from '../../../preload/index';
 import { AfterDownloadTab } from './options/AfterDownloadTab';
+import { CategoriesTab } from './options/CategoriesTab';
+import { SiteLoginsTab } from './options/SiteLoginsTab';
 
-type Tab = 'general' | 'save' | 'connection' | 'finish' | 'proxy';
+type Tab = 'general' | 'save' | 'categories' | 'connection' | 'logins' | 'finish' | 'proxy';
+
+const TABS: Array<[Tab, string]> = [
+  ['general', 'General'],
+  ['save', 'Guardar en'],
+  ['categories', 'Categorías'],
+  ['connection', 'Conexión'],
+  ['logins', 'Inicios de sesión'],
+  ['finish', 'Al terminar'],
+  ['proxy', 'Proxy'],
+];
 
 export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ onClose, onSaved }) => {
   const [tab, setTab] = useState<Tab>('general');
   const [s, setS] = useState<AppSettings | null>(null);
   const [limitOn, setLimitOn] = useState(false);
   const [limitKb, setLimitKb] = useState(1024);
+  // Saved apart from the settings (passwords are encrypted by the main process).
+  const [logins, setLogins] = useState<SiteLogin[] | null>(null);
 
   useEffect(() => {
     api.getSettings().then((cur) => {
@@ -18,6 +32,7 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
       setLimitOn(cur.globalSpeedLimitBps > 0);
       if (cur.globalSpeedLimitBps > 0) setLimitKb(Math.round(cur.globalSpeedLimitBps / 1024));
     });
+    api.getSiteLogins().then(setLogins);
   }, []);
 
   if (!s) return null;
@@ -26,7 +41,11 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
   const save = async () => {
     const { categoryFolders, ...rest } = s;
     void categoryFolders;
-    await api.saveSettings({ ...rest, globalSpeedLimitBps: limitOn ? Math.max(1, limitKb) * 1024 : 0 });
+    const customCategories = rest.customCategories
+      .map((c) => ({ ...c, name: c.name.trim(), folder: c.folder?.trim() ?? '' }))
+      .filter((c) => c.name && c.extensions.length);
+    await api.saveSettings({ ...rest, customCategories, globalSpeedLimitBps: limitOn ? Math.max(1, limitKb) * 1024 : 0 });
+    if (logins) await api.saveSiteLogins(logins.map(({ isNew, ...l }) => (void isNew, l)));
     onSaved();
     onClose();
   };
@@ -46,7 +65,7 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
   return (
     <Dialog
       title="Opciones"
-      width={540}
+      width={620}
       onClose={onClose}
       onEnter={save}
       footer={
@@ -57,11 +76,9 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
       }
     >
       <div className="tabs" style={{ margin: '-12px -12px 0', padding: '8px 8px 0' }}>
-        <button className={'tab' + (tab === 'general' ? ' active' : '')} onClick={() => setTab('general')}>General</button>
-        <button className={'tab' + (tab === 'save' ? ' active' : '')} onClick={() => setTab('save')}>Guardar en</button>
-        <button className={'tab' + (tab === 'connection' ? ' active' : '')} onClick={() => setTab('connection')}>Conexión</button>
-        <button className={'tab' + (tab === 'finish' ? ' active' : '')} onClick={() => setTab('finish')}>Al terminar</button>
-        <button className={'tab' + (tab === 'proxy' ? ' active' : '')} onClick={() => setTab('proxy')}>Proxy</button>
+        {TABS.map(([id, label]) => (
+          <button key={id} className={'tab' + (tab === id ? ' active' : '')} onClick={() => setTab(id)}>{label}</button>
+        ))}
       </div>
       <div className="tab-panel" style={{ margin: '0 -4px', minHeight: 250 }}>
         {tab === 'general' && (
@@ -74,6 +91,7 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
               k="startWithWindows"
               label={api.platform === 'win32' ? 'Iniciar TurboGet al arrancar Windows' : 'Iniciar TurboGet al iniciar sesión'}
             />
+            <Check k="preventSleep" label="Impedir que el equipo se suspenda mientras hay descargas en curso" />
             <div className="form-row" style={{ marginTop: 8 }}>
               <label style={{ width: 80 }}>Tema:</label>
               <select className="field" style={{ width: 170 }} value={s.theme} onChange={(e) => set('theme', e.target.value as AppSettings['theme'])}>
@@ -94,6 +112,13 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
               </div>
             </div>
             <Check k="useCategoryFolders" label="Guardar cada tipo de archivo en su subcarpeta (Compressed, Documents, Music, Programs, Video)" />
+            <div className="form-row" style={{ marginTop: 6 }}>
+              <label style={{ width: 170 }}>Si el archivo ya existe:</label>
+              <select className="field" style={{ width: 260 }} value={s.onDuplicate} onChange={(e) => set('onDuplicate', e.target.value as AppSettings['onDuplicate'])}>
+                <option value="rename">Guardar con otro nombre: «archivo (1)»</option>
+                <option value="overwrite">Reemplazar el archivo existente</option>
+              </select>
+            </div>
             <p className="hint">Los archivos incompletos se guardan en una carpeta temporal y se mueven a su destino al terminar.</p>
           </>
         )}
@@ -133,6 +158,8 @@ export const OptionsDialog: React.FC<{ onClose: () => void; onSaved: () => void 
             </div>
           </>
         )}
+        {tab === 'categories' && <CategoriesTab value={s.customCategories} onChange={(v) => set('customCategories', v)} />}
+        {tab === 'logins' && <SiteLoginsTab value={logins} onChange={setLogins} />}
         {tab === 'finish' && <AfterDownloadTab s={s} set={set} />}
         {tab === 'proxy' && (
           <>

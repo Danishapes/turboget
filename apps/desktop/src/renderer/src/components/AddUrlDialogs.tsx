@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { AddDownloadRequest, DownloadQueue } from '@turboget/shared';
-import { categoryOf, FILE_CATEGORIES, OTHER_CATEGORY, sanitizeFilename } from '@turboget/shared';
+import { allCategories, categoryOf, OTHER_CATEGORY, sanitizeFilename } from '@turboget/shared';
 import { Dialog } from './Dialog';
 import { api } from '../api';
 import { IntegrityOptions, parseIntegrity, type IntegrityInput } from './add/IntegrityOptions';
+import { DuplicateNotice, type DuplicateChoice } from './add/DuplicateNotice';
 import {
   formatBytes, hasSingleVideo, isAudioFormat, isMediaPlatform, isPlaylistUrl, looksLikeUrl, MEDIA_FORMATS,
 } from '../utils/formatters';
@@ -135,6 +136,8 @@ export const FileInfoDialog: React.FC<{
   const [format, setFormat] = useState(draft.format ?? 'best');
   const [integrity, setIntegrity] = useState<IntegrityInput>({ hash: '', mirrors: '' });
   const checks = parseIntegrity(integrity);
+  // Set when a file with this name is already in the folder.
+  const [duplicate, setDuplicate] = useState<DuplicateChoice | null>(null);
   const audio = isAudioFormat(format);
 
   // Playlists: list the videos and let the user pick (like a "download all links" list).
@@ -228,6 +231,7 @@ export const FileInfoDialog: React.FC<{
         queueId,
         connectionsLimit: connections,
         autoStart: startNow,
+        ...(duplicate ? { onDuplicate: duplicate } : {}),
         ...(media ? {} : {
           hashExpected: checks.hashExpected,
           hashAlgorithm: checks.hashAlgorithm,
@@ -278,11 +282,11 @@ export const FileInfoDialog: React.FC<{
           onChange={(e) => {
             if (folderTouched) return;
             // Changing category only affects the suggested folder name
-            api.getCategoryFolder('x.' + (FILE_CATEGORIES.find((c) => c.id === e.target.value)?.extensions[0] ?? 'bin')).then(setFolder);
+            api.getCategoryFolder('x.' + (allCategories().find((c) => c.id === e.target.value)?.extensions[0] ?? 'bin')).then(setFolder);
           }}
           disabled
         >
-          {[...FILE_CATEGORIES, OTHER_CATEGORY].map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {[...allCategories(), OTHER_CATEGORY].map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </div>
       <div className="form-row">
@@ -309,6 +313,7 @@ export const FileInfoDialog: React.FC<{
           />
         </div>
       )}
+      {!listMode && !media && <DuplicateNotice folder={folder} filename={filename} value={duplicate} onChange={setDuplicate} />}
       <div className="form-row">
         <label>Descripción</label>
         <input className="field" value={description} onChange={(e) => setDescription(e.target.value)} />

@@ -20,6 +20,7 @@ export interface StoredDownload {
   format?: string;
   hashExpected?: string;
   hashAlgorithm?: HashAlgorithm;
+  onDuplicate?: 'rename' | 'overwrite';
   status: DownloadStatus;
   totalBytes: number;
   downloadedBytes: number;

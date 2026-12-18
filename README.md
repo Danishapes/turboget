@@ -9,7 +9,7 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)
 ![Chrome Extension](https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-59%20pasando-brightgreen)
+![Tests](https://img.shields.io/badge/tests-71%20pasando-brightgreen)
 ![Plataformas](https://img.shields.io/badge/plataformas-Windows%2010%2F11%20%7C%20Linux-0078D6)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-blue)
 
@@ -58,8 +58,10 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 - **Reintentos automáticos** con espera exponencial cuando se cae la conexión.
 - **Escritura directa al disco** en la posición de cada segmento: no carga el archivo en memoria, aunque pese varios GB.
 - **Límite de velocidad** global y por descarga.
-- **Verificación MD5 / SHA-1 / SHA-256** (se pega el hash al añadir la descarga y el tipo se detecta solo), **servidores espejo** de respaldo y **renovación de enlaces caducados** sin perder el progreso.
+- **Verificación MD5 / SHA-1 / SHA-256** (se pega el hash al añadir la descarga y el tipo se detecta solo), **servidores espejo** de respaldo (si el enlace principal muere a mitad, sigue desde un espejo sin perder lo descargado) y **renovación de enlaces caducados** sin perder el progreso.
 - **HTTP, HTTPS y FTP**, con autenticación Basic y Digest, proxy del sistema o manual.
+- **Inicios de sesión por sitio**: usuario y contraseña guardados para un sitio y sus subdominios, con la contraseña cifrada por el sistema (DPAPI / llavero) y fuera de la lista de descargas.
+- **Si el archivo ya existe**, avisa y deja elegir entre guardar como «nombre (1)» o reemplazarlo.
 
 ### Vídeo y audio
 - **YouTube, Instagram (reels y posts), X / Twitter, TikTok, Facebook, Threads, Reddit, Bluesky, Vimeo, Twitch, Kick, Rumble, Dailymotion, SoundCloud y más de mil sitios** a través de [yt-dlp](https://github.com/yt-dlp/yt-dlp): vídeo en la mejor calidad, 1080p, 720p, 480p, 360p o **solo audio en MP3**.
@@ -69,7 +71,10 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 - **Actualización automática de yt-dlp** una vez al día, porque los sitios de vídeo cambian cada pocas semanas.
 
 ### Organización y automatización
-- **Categorías automáticas** por tipo de archivo (Comprimidos, Documentos, Música, Programas, Vídeo), cada una en su carpeta.
+- **Categorías automáticas** por tipo de archivo (Comprimidos, Documentos, Música, Programas, Vídeo), cada una en su carpeta, y **categorías propias** con sus extensiones y su carpeta.
+- **Buscador** (Ctrl+F) por nombre, dirección o descripción.
+- **Arrastrar y soltar** enlaces, texto con direcciones o listas sobre la ventana.
+- **Exportar e importar la lista** en `.json` (con nombres, carpetas, hash y espejos), `.txt` o `.ef2` (el formato de otros gestores de descargas).
 - **Colas** con descargas simultáneas configurables.
 - **Programador** por horas y días de la semana (también horarios que cruzan la medianoche, como 23:00 a 07:00).
 - **Al terminar una cola**: apagar, suspender o hibernar el equipo, o ejecutar un comando (por ejemplo, un antivirus).
@@ -77,12 +82,14 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 - **Site Grabber**: recorre una web hasta 4 niveles de profundidad y lista los archivos que encuentra, filtrados por tipo.
 - **Antivirus o comando tras cada descarga** (`%FILE%`, `%DIR%`, `%NAME%`), con acceso directo a Microsoft Defender o ClamAV; si el comando falla, avisa.
 - **Sonido** al terminar o fallar una descarga y **tema oscuro** (claro, oscuro o según el sistema).
-- **Detección de enlaces copiados** al portapapeles, icono en la bandeja del sistema e inicio con el sistema.
+- **Detección de enlaces copiados** al portapapeles, icono en la bandeja del sistema (con la velocidad actual) e inicio con el sistema.
+- **Progreso en la barra de tareas** y el equipo **no se suspende** mientras hay descargas en curso.
 
 ### Integración con el navegador
 - **Captura automática** de las descargas de Chrome, Edge, Brave y Opera según la extensión del archivo (configurable).
 - **Botón "Descargar este vídeo"** sobre los reproductores, con selector de calidad y una X para ocultarlo. En feeds y visores de reels (Instagram, X, TikTok...) aparece sobre el vídeo que estás viendo y lo sigue al hacer scroll. En **WhatsApp Web** descarga estados y vídeos de chat.
 - **Abre TurboGet solo** si estaba cerrado cuando capturas una descarga.
+- **Alt + clic** en un enlace lo deja al navegador, y un **tamaño mínimo** configurable deja los archivos pequeños en el navegador.
 - **Registro de capturas** en las opciones de la extensión, para ver qué pasó con cada descarga.
 
 ---
@@ -99,7 +106,7 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 | Comunicación | **Native Messaging**, **Named Pipes / Unix sockets**, **HTTP local** | Paso de descargas del navegador a la app |
 | Vídeo | **yt-dlp** + **FFmpeg** | Sitios de vídeo, playlists, conversión a MP3, unión de streams |
 | Empaquetado | **esbuild**, **Inno Setup** (Windows), instalador `.run` autoextraíble (Linux) | Compilación e instaladores |
-| Pruebas | **Test runner nativo de Node** (`node:test`) | 59 pruebas de unidad e integración con un servidor HTTP simulado |
+| Pruebas | **Test runner nativo de Node** (`node:test`) | 71 pruebas de unidad e integración con un servidor HTTP simulado |
 | Organización | **npm workspaces** (monorepo) | Cinco paquetes que comparten tipos y utilidades |
 
 ---
@@ -176,7 +183,7 @@ turboget/
 │       └── src/popup/ options/  Ventana de la extensión y página de opciones
 ├── packages/
 │   ├── engine/                  Motor: segmentador, HTTP/FTP, disco, colas, programador, yt-dlp
-│   │   └── test/                48 pruebas + servidor HTTP simulado
+│   │   └── test/                52 pruebas + servidor HTTP simulado
 │   ├── native-host/             Host de Native Messaging y puente HTTP local (+ 6 pruebas)
 │   └── shared/                  Tipos, categorías y utilidades comunes
 ├── scripts/                     Empaquetado portable, instalador de Windows (Inno Setup) y de Linux
@@ -240,7 +247,7 @@ Para desinstalar: `~/.local/share/turboget/uninstall.sh` (añade `--purge` para 
 ```bash
 npm ci                    # instala las dependencias de todos los paquetes
 npm run build             # compila motor, host nativo, app y extensión
-npm test                  # ejecuta las 59 pruebas
+npm test                  # ejecuta las 71 pruebas
 npm --workspace=apps/desktop start   # abre la app de escritorio
 ```
 
@@ -262,7 +269,7 @@ La versión solo sale de un sitio (`apps/desktop/package.json`): el ejecutable, 
 
 ## 🧪 Pruebas automatizadas
 
-59 pruebas con el test runner nativo de Node, contra un **servidor HTTP simulado** que puede cortar conexiones, redirigir, pedir autenticación o no aceptar `Range`.
+71 pruebas con el test runner nativo de Node, contra un **servidor HTTP simulado** que puede cortar conexiones, redirigir, pedir autenticación o no aceptar `Range`.
 
 | Archivo | Pruebas | Qué comprueba |
 |---|---|---|
@@ -274,7 +281,9 @@ La versión solo sale de un sitio (`apps/desktop/package.json`): el ejecutable, 
 | `robustness.test.ts` | 3 | Conexiones cortadas sin corromper el archivo, reanudación tras reiniciar la app, error 404 sin reintentos infinitos |
 | `stop-responsiveness.test.ts` | 3 | Pausar responde al instante aunque una escritura al disco se atasque, una descarga eliminada no vuelve a la lista, reanudar justo tras pausar deja el archivo intacto |
 | `smart-connections.test.ts` | 6 | Una conexión libre ayuda a la que acabará última y se lleva casi todo el trozo de una lenta, el vigilante detecta conexiones atascadas y lentas, el límite por servidor nunca se supera con 8 conexiones, una conexión colgada se reabre sin esperar el timeout, y un servidor que responde 429 se atiende con menos conexiones |
+| `mirrors-duplicates.test.ts` | 4 | Un enlace que da 404 a mitad sigue desde un espejo sin repetir lo descargado, sin espejos el 404 sigue siendo error, un archivo existente se guarda como «nombre (1)» o se reemplaza, y el inicio de sesión guardado del sitio se usa sin quedar escrito en la descarga |
 | `fs-utils.test.ts` | 2 | Elegir la raíz de una unidad (p. ej. `E:`) como destino no falla; se crean todas las carpetas que faltan |
+| `lists-and-logins.test.ts` | 8 | Listas en texto, `.ef2` y `.json` (ida y vuelta con nombre, carpeta, hash y espejos), inicios de sesión que valen para subdominios pero nunca para otro sitio, y categorías propias con su carpeta |
 | `update-core.test.ts` | 5 | Comparación de versiones, elección del instalador de la release, descarga verificada por SHA-256 y descarte de una descarga manipulada |
 | `media-compat.test.ts` | 2 | Conversión del audio Opus a AAC para que los reproductores de Windows tengan sonido |
 | `native-host.test.ts` | 3 | Protocolo de 4 bytes de Native Messaging, token y validación de origen del puente HTTP |
