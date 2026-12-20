@@ -313,18 +313,6 @@ function isolatePanelEvents(panel: HTMLElement): void {
   }
 }
 
-/**
- * The button only shows while its video is paused or has ended: while it plays it would cover
- * the player's own controls (fullscreen, settings...). Without a known video it always shows.
- */
-function syncPanelWithPlayback(): void {
-  const panel = document.getElementById(PANEL_ID);
-  if (!panel) return;
-  const playing = !!panelVideo && panelVideo.isConnected && !panelVideo.paused && !panelVideo.ended;
-  panel.classList.toggle('tg-playing', playing);
-  if (playing) panel.querySelector('.tg-dropdown.tg-open')?.classList.remove('tg-open');
-}
-
 function injectVideoBar(customMediaUrl?: string): void {
   if (retireIfOrphaned()) return;
   if (customMediaUrl && !customMediaUrl.endsWith('.ts')) {
@@ -389,9 +377,6 @@ function injectVideoBar(customMediaUrl?: string): void {
     existingPanel &&
     (floating ? panelVideo === videoEl && existingPanel.parentElement === targetContainer : targetContainer.contains(existingPanel))
   ) {
-    // The player may swap its <video> for a new one inside the same container (next episode, server change).
-    if (videoEl) panelVideo = videoEl;
-    syncPanelWithPlayback();
     return;
   }
 
@@ -428,11 +413,6 @@ function injectVideoBar(customMediaUrl?: string): void {
       }
       #${PANEL_ID} * {
         box-sizing: border-box !important;
-      }
-      #${PANEL_ID}.tg-playing {
-        visibility: hidden !important;
-        opacity: 0 !important;
-        pointer-events: none !important;
       }
       .tg-close-btn {
         display: inline-flex !important;
@@ -726,7 +706,6 @@ function injectVideoBar(customMediaUrl?: string): void {
   targetContainer.appendChild(panel);
 
   panelVideo = videoEl;
-  syncPanelWithPlayback();
   if (floating && videoEl) {
     const bottom = isPageOnlySite();
     panel.classList.toggle('tg-up', bottom); // menu opens upwards from the bottom corner
@@ -804,7 +783,6 @@ function retireIfOrphaned(): boolean {
   cancelAnimationFrame(followFrame);
   window.removeEventListener('scroll', queueScan, { capture: true });
   document.removeEventListener('click', closeDropdownOnOutsideClick);
-  for (const type of PLAYBACK_EVENTS) document.removeEventListener(type, syncPanelWithPlayback, true);
   const panel = document.getElementById(PANEL_ID);
   if (panel?.dataset.tgInstance === INSTANCE_ID) panel.remove();
   return true;
@@ -815,15 +793,11 @@ function closeDropdownOnOutsideClick(): void {
   document.getElementById(PANEL_ID)?.querySelector('.tg-dropdown.tg-open')?.classList.remove('tg-open');
 }
 
-/** Playback changes that show or hide the button (media events do not bubble: listened to on capture). */
-const PLAYBACK_EVENTS = ['play', 'playing', 'pause', 'ended', 'emptied'];
-
 // Periodic check and event listeners
 function initScanner(): void {
   // A button left by the previous version (cut off when the extension reloaded) no longer works.
   document.getElementById(PANEL_ID)?.remove();
   document.addEventListener('click', closeDropdownOnOutsideClick);
-  for (const type of PLAYBACK_EVENTS) document.addEventListener(type, syncPanelWithPlayback, true);
   scanFrameVideos();
   injectVideoBar();
 

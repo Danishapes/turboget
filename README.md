@@ -90,7 +90,7 @@ TurboGet divide cada archivo en varias partes que se descargan en paralelo, rean
 
 ### Integración con el navegador
 - **Captura automática** de las descargas de Chrome, Edge, Brave y Opera según la extensión del archivo (configurable).
-- **Botón "Descargar este vídeo"** sobre los reproductores, con selector de calidad y una X para ocultarlo. Solo aparece con el vídeo en pausa, para no tapar los controles del reproductor mientras se ve. En feeds y visores de reels (Instagram, X, TikTok...) aparece sobre el vídeo que estás viendo y lo sigue al hacer scroll. En **WhatsApp Web** descarga estados y vídeos de chat.
+- **Botón "Descargar este vídeo"** sobre los reproductores, con selector de calidad y una X para ocultarlo. En feeds y visores de reels (Instagram, X, TikTok...) aparece sobre el vídeo que estás viendo y lo sigue al hacer scroll. En **WhatsApp Web** descarga estados y vídeos de chat.
 - **Abre TurboGet solo** si estaba cerrado cuando capturas una descarga.
 - **Alt + clic** en un enlace lo deja al navegador, y un **tamaño mínimo** configurable deja los archivos pequeños en el navegador.
 - **Registro de capturas** en las opciones de la extensión, para ver qué pasó con cada descarga.
