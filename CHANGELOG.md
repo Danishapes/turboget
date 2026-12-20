@@ -2,6 +2,11 @@
 
 Cambios importantes de TurboGet, del más reciente al más antiguo.
 
+## 2026-12-19 — Sin publicar: extensión 1.0.7
+
+### Cambiado
+- El botón "Descargar este vídeo" solo aparece cuando el vídeo está en pausa o ha terminado. Mientras se reproduce se oculta, para no tapar los controles del reproductor (pantalla completa, ajustes...), y vuelve al pausar. Si el reproductor cambia de vídeo dentro de la misma página (siguiente episodio, otro servidor), el botón sigue al nuevo.
+
 ## 2026-12-17 — TurboGet 1.3.0: listas, búsqueda, arrastrar enlaces e inicios de sesión
 
 ### Nuevo
